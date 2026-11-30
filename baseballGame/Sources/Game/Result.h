@@ -192,6 +192,9 @@ private:
 	AudioSource* replayAnimIntroSound = nullptr;
 	AudioSource* replayAnimOutroSound = nullptr;
 
+	AudioSource* resultBGM = nullptr;
+	bool isResultBGMPlayed = false;
+
 	bool isReplayAnimIntroSoundPlayed = false;
 	bool isReplayAnimOutroSoundPlayed = false;
 };

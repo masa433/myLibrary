@@ -72,10 +72,10 @@ void Result::Initialize(ID3D11Device* device)
 	std::vector<int> resultCodepoints = FontRenderer::Utf8ToCodepoints(
 		u8"総ホームラン数0123456789本"
 		u8"最高飛距離m"
-	u8"所持金G"
-	u8"最大コンボ数"
-	u8"到達ラウンド数"
-	u8"km/h°");
+		u8"所持金G"
+		u8"最大コンボ数"
+		u8"到達ラウンド数"
+		u8"km/h°");
 	resultFont.Initialize(device,
 		L".\\resources\\fonts\\GenEiGothicN-U-KL.otf",
 		100.0f,
@@ -108,9 +108,11 @@ void Result::Initialize(ID3D11Device* device)
 
 	replayAnimIntroSound = Audio::Instance().LoadAudioSource("resources\\sounds\\SE\\IntroBoardAnimation.wav", SoundType::SE);
 	replayAnimOutroSound = Audio::Instance().LoadAudioSource("resources\\sounds\\SE\\ReplayAnimation.wav", SoundType::SE);
+	resultBGM = Audio::Instance().LoadAudioSource("resources\\sounds\\BGM\\Cheer.wav", SoundType::BGM);
 
 	isReplayAnimIntroSoundPlayed = false;
 	isReplayAnimOutroSoundPlayed = false;
+	isResultBGMPlayed = false;
 
 	//テクスチャを左側から順に表示するためのラスタライザステートを作成
 	D3D11_RASTERIZER_DESC rsDesc = {};
@@ -150,6 +152,7 @@ void Result::Uninitialize()
 	replayBoardSprite.reset();
 	delete replayAnimIntroSound;
 	delete replayAnimOutroSound;
+	delete resultBGM;
 }
 
 void Result::Update(float elapsedTime)
@@ -163,6 +166,21 @@ void Result::Update(float elapsedTime)
 	}
 
 	bool isGameFinished = RoundManager::Instance().IsGameClear() || RoundManager::Instance().IsGameOver();
+
+	if(isGameFinished && hasEnteredResult && GameModeManager::Instance().GetCurrentMode() == GameMode::Game)
+	{
+		if(resultBGM && !isResultBGMPlayed)
+		{
+			resultBGM->StartFadeIn(0.5f, true);
+			isResultBGMPlayed = true;
+		}
+	}
+
+	if (resultBGM)
+	{
+		resultBGM->Update();
+		resultBGM->UpdateFadeIn(elapsedTime);
+	}
 
 	if(isGameFinished && !hasEnteredResult && currentState == State::Replay && isReplayLogoMovingHalf && GameModeManager::Instance().GetCurrentMode() == GameMode::Game)
 	{
