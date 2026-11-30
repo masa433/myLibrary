@@ -26,6 +26,16 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_  HINSTANCE prev_instance, _
 	//_CrtSetBreakAlloc();
 #endif
 
+	//LoadImageW・・.アイコンを読み込む関数
+	//LoadImageWの引数の意味
+	//hInst・・アプリケーションのインスタンスハンドル
+	//name・・読み込む画像のパス
+	//type・・読み込む画像の種類（IMAGE_BITMAP, IMAGE_ICON, IMAGE_CURSOR）
+	//cx・・読み込む画像の幅（0の場合は元のサイズを使用）
+	//cy・・読み込む画像の高さ（0の場合は元のサイズを使用）
+	//fuLoad・・読み込み方法（LR_LOADFROMFILE, LR_DEFAULTSIZEなど）
+
+
 	WNDCLASSEXW wcex{};
 	wcex.cbSize = sizeof(WNDCLASSEX);
 	wcex.style = CS_HREDRAW | CS_VREDRAW;
@@ -33,12 +43,12 @@ int WINAPI WinMain(_In_ HINSTANCE instance, _In_opt_  HINSTANCE prev_instance, _
 	wcex.cbClsExtra = 0;
 	wcex.cbWndExtra = 0;
 	wcex.hInstance = instance;
-	wcex.hIcon = 0;
+	wcex.hIcon = (HICON)LoadImageW(NULL, L".\\resources\\textures\\titleLogo.ico", IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);// アイコンを指定する場合は、サイズを0に設定してデフォルトサイズを使用
 	wcex.hCursor = LoadCursor(NULL, IDC_ARROW);
 	wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
 	wcex.lpszMenuName = NULL;
 	wcex.lpszClassName = APPLICATION_NAME;
-	wcex.hIconSm = 0;
+	wcex.hIconSm = (HICON)LoadImageW(NULL, L".\\resources\\textures\\titleLogo.ico", IMAGE_ICON, 16, 16, LR_LOADFROMFILE);// 小さいアイコンを指定する場合は、サイズを16x16に設定
 	RegisterClassExW(&wcex);
 
 	RECT rc{ 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT };

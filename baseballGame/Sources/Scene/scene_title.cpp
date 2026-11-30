@@ -167,6 +167,9 @@ void scene_title::initialize()
 
 	hexTransitionEffect.Initialize();
 	isChangingScene = false;
+	enableShadows = true;
+	enableShadowTime = 0.0f;
+	enableShadowDuration = 1.0f;
 
 	buttonManager.Initialize();
 
@@ -287,6 +290,15 @@ void scene_title::update(float elapsed_time)
 	}
 
 	UpdateLogoAnimation(elapsed_time);
+
+	enableShadowTime += elapsed_time;
+
+	if (enableShadowTime >= enableShadowDuration)
+	{
+		enableShadows = false;
+		enableShadowTime = enableShadowDuration;
+	}
+
 	
 	//devmidiUpdate();
 }
@@ -323,6 +335,7 @@ void scene_title::render(float elapsed_time)
 
 	shadowRenderer.SetCameraPosition(cameraPosition);
 
+	
 
 	// 3本の描画呼び出し（関数名だけ変わる）
 	if (enableShadows)

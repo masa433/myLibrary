@@ -183,6 +183,8 @@ private:
 
 	bool enableShadows = true;
 	bool showGUI = false;
+	float enableShadowTime = 0.0f;
+	float enableShadowDuration = 1.0f; // シャドウ有効化のアニメーション時間（秒）
 
 private:
 	// FXAA用の変数など
