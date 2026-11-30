@@ -216,14 +216,14 @@ void ShopManager::Initialize(ID3D11Device* device)
 		50.0f,
 		screenWidth,
 		screenHeight,
-		1024, 1024,
+		2048, 2048,
 		&trackingDataCodepoints);
 
 	fontRenderer.Initialize(device,
 		L".\\resources\\fonts\\GarpSansNormalItalic.otf",
 		100.0f,
 		screenWidth, screenHeight,
-		1024, 1024,
+		2048, 2048,
 		&trackingDataCodepoints);
 
 	pitchTypeFont.Initialize(device,
@@ -244,7 +244,7 @@ void ShopManager::Initialize(ID3D11Device* device)
 		L".\\resources\\fonts\\GenEiGothicN-U-KL.otf",
 		50.0f,
 		screenWidth, screenHeight,
-		1024, 1024,
+		2048, 2048,
 		&trackingDataCodepoints);
 
 	powerFontData.position = { 1275.0f, 590.0f }; // ‰æ–Ê“à‚É”z’u

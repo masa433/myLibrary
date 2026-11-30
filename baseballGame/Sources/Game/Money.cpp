@@ -70,7 +70,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(homeRunBonusItem));
 
@@ -87,7 +87,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(ballZoneBonusItem));
 
@@ -104,7 +104,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(breakingBallBonusItem));
 
@@ -121,7 +121,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(comboBonusItem));
 
@@ -138,7 +138,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(moneyMakerBonusItem));
 
@@ -155,7 +155,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(jackPotBonusItem));
 
@@ -172,7 +172,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(subMissionBonusItem));
 
@@ -189,7 +189,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(netCollisionPenaltyItem));
 
@@ -205,7 +205,7 @@ void Money::Initialize(ID3D11Device* device)
 		28.0f,
 		static_cast<int>(Graphics::Instance().GetScreenWidth()),
 		static_cast<int>(Graphics::Instance().GetScreenHeight()),
-		512, 512,
+		2048, 2048,
 		&bonusCodepoints);
 	bonusItems.push_back(std::move(totalItem));
 
@@ -218,7 +218,7 @@ void Money::Initialize(ID3D11Device* device)
 		L".\\resources\\fonts\\GenEiGothicN-U-KL.otf",
 		28.0f,
 		screenWidth, screenHeight,
-		512, 512,
+		2048, 2048,
 		&resultCodepoints);
 
 	currentMoney = 0;

@@ -34,7 +34,7 @@ void RoundManager::Initialize(ID3D11Device* device)
 		L".\\resources\\fonts\\GenEiGothicN-U-KL.otf",
 		50.0f,
 		screenWidth, screenHeight,
-		1024, 1024,
+		2048, 2048,
 		&trackingDataCodepoints);
 
 	// シェーダーの作成
