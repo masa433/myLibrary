@@ -840,6 +840,8 @@ void OtherSettingPanel::Uninitialize()
 		checkIconData[i].reset();
 		checkIconSprite[i].reset();
 	}
+	delete hoverSound;
+	delete clickSound;
 }
 
 void OtherSettingPanel::Update(float elapsedTime)
@@ -1037,7 +1039,7 @@ void OtherSettingPanel::Render()
 	// チェックボックスの描画
 	for (int i = 0; i < numCheckBoxes; ++i)
 	{
-		if (showOperationCheckboxData && showOperationCheckboxSprite)
+		if (showOperationCheckboxData[i] && showOperationCheckboxSprite[i])
 		{
 			DirectX::XMFLOAT2 scaledCheckboxPos = screenScaler.Scale(checkboxPosition[i]);
 			DirectX::XMFLOAT2 scaledCheckboxSize = screenScaler.ScaleSize(checkboxSize[i]);

@@ -185,7 +185,7 @@ void batterSelectScene::initialize()
 	isChangingScene = false;
 	isTitleChanging = false;
 
-	batterSelectBGM = Audio::Instance().LoadAudioSource(".\\resources\\sounds\\BGM\\バッターセレクト.wav", SoundType::BGM);
+	batterSelectBGM = Audio::Instance().LoadAudioSource(".\\resources\\sounds\\BGM\\BatterSelect.wav", SoundType::BGM);
 	isBGMPlaying = false;
 	SelectRandomPitcher(); // ランダムにピッチャーを選択
 	LoadSetting(); // 設定をロード
