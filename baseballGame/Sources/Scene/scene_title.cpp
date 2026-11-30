@@ -77,6 +77,8 @@ void scene_title::initialize()
 
 		skyRenderer.auto_advance_time = false;
 		skyRenderer.time_of_day = 14.0f; // 初期の昼間設定（14時）
+		skyRenderer.cloud_scale = 10.0f; // 雲のスケールを大きくして雲の模様をはっきりさせる
+		skyRenderer.cloud_speed = 0.2f; // 雲の速度を少し速くする
 	}
 
 	//シャドウレンダラーの初期化
