@@ -223,7 +223,7 @@ void SpecialAbility::InitializeAbilities(ID3D11Device* device, ID3D11DeviceConte
 		activeAbilitySprites[i]->spriteData = std::make_unique<Sprite>();
 		activeAbilitySprites[i]->spriteData->texturePath = abilities[i].texturePath;
 		activeAbilitySprites[i]->spriteData->position = activeAbilityIconCurrentPosition[i]; // 適切な位置に配置
-		activeAbilitySprites[i]->spriteData->size = { 400.0f, 80.0f };
+		activeAbilitySprites[i]->spriteData->size = { 400.0f, 70.0f };
 		activeAbilitySprites[i]->spriteData->rotation = 0.0f;
 		activeAbilitySprites[i]->spriteData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		activeAbilitySprites[i]->iconSprite = std::make_unique<sprite>(device, context, activeAbilitySprites[i]->spriteData->texturePath.c_str());
