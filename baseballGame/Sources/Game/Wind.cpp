@@ -151,6 +151,9 @@ void Wind::Initialize()
 
 		windStrength = static_cast<float>(rand()) / RAND_MAX * 7.0f; // 0.0f ～ 7.0f
 	}
+
+	//風の強さを四捨五入
+	windStrength = std::roundf(windStrength); // 小数点以下はなし
 }
 
 void Wind::Uninitialize()

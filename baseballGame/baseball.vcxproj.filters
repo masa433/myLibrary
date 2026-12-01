@@ -575,6 +575,7 @@
     <ClInclude Include="Sources\Game\Audience.h">
       <Filter>Sources\Game</Filter>
     </ClInclude>
+    <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\Basic.hlsli">
@@ -836,5 +837,8 @@
     <Filter Include="Sources\Particle">
       <UniqueIdentifier>{9a186f15-787e-456e-abf2-6ebe7e225d89}</UniqueIdentifier>
     </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Resource.rc" />
   </ItemGroup>
 </Project>
