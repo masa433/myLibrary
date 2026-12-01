@@ -153,6 +153,14 @@ void SpecialAbility::Initialize(ID3D11Device* device)
 		batterSprites[i] = std::make_unique<sprite>(device, context, batterSpriteData[i]->texturePath.c_str());
 	}
 
+	activeAbilitySpriteData = std::make_unique<Sprite>();
+	activeAbilitySpriteData->texturePath = L".\\resources\\textures\\activeAbilityBoard.png";
+	activeAbilitySpriteData->position = activeAbilityCurrentPosition;
+	activeAbilitySpriteData->size = { 500.0f, 80.0f };
+	activeAbilitySpriteData->rotation = 0.0f;
+	activeAbilitySpriteData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+	activeAbilitySprite = std::make_unique<sprite>(device, context, activeAbilitySpriteData->texturePath.c_str());
+
 	const int screenWidth = static_cast<int>(Graphics::Instance().GetScreenWidth());
 	const int screenHeight = static_cast<int>(Graphics::Instance().GetScreenHeight());
 
@@ -208,6 +216,16 @@ void SpecialAbility::InitializeAbilities(ID3D11Device* device, ID3D11DeviceConte
 		abilitySprites[i]->descriptionSpriteData->rotation = 0.0f;
 		abilitySprites[i]->descriptionSpriteData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		abilitySprites[i]->descriptionSprite = std::make_unique<sprite>(device, context, abilitySprites[i]->descriptionSpriteData->texturePath.c_str());
+
+		activeAbilitySprites[i] = std::make_unique<AbilitySprite>();
+		activeAbilitySprites[i]->spriteData = std::make_unique<Sprite>();
+		activeAbilitySprites[i]->spriteData->texturePath = abilities[i].texturePath;
+		activeAbilitySprites[i]->spriteData->position = activeAbilityIconCurrentPosition[i]; // 適切な位置に配置
+		activeAbilitySprites[i]->spriteData->size = { 400.0f, 80.0f };
+		activeAbilitySprites[i]->spriteData->rotation = 0.0f;
+		activeAbilitySprites[i]->spriteData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		activeAbilitySprites[i]->iconSprite = std::make_unique<sprite>(device, context, activeAbilitySprites[i]->spriteData->texturePath.c_str());
+
 	}
 
 	//パッシブ以外のすべての能力を未所持にする
@@ -504,6 +522,7 @@ void SpecialAbility::Uninitialize()
 	fontRenderer.Uninitialize();
 
 	consoleLog = nullptr;
+	intro = nullptr;
 }
 
 void SpecialAbility::Update(float elapsedTime)
@@ -584,6 +603,17 @@ void SpecialAbility::Update(float elapsedTime)
 	ballSprite::Instance().ApplyAbilityBreakRankDown(pitcherBreakPenalty);
 
 	TriggerShowAbilities();
+	
+
+	if (intro && intro->IsPlaying() && Pitcher::Instance().GetCurrentState() == Pitcher::State::SelectingPitch)
+	{
+		
+		TriggerActiveAbilityAnimation();
+		UpdateActiveAbilityAnimation(elapsedTime);
+
+		TriggerActiveBoardAnimation();
+		UpdateActiveBoardAnimation(elapsedTime);
+	}
 
 	if(RoundManager::Instance().IsShopState())
 	{
@@ -627,6 +657,36 @@ void SpecialAbility::Render()
 				abilitySprites[i]->spriteData->color.x, abilitySprites[i]->spriteData->color.y, abilitySprites[i]->spriteData->color.z, abilitySprites[i]->spriteData->color.w,
 				abilitySprites[i]->spriteData->rotation);
 		}
+	}
+
+	//右側にアクティブになった特殊能力のアイコンを描画
+	if(activeAbilitySpriteData && activeAbilitySprite)
+	{
+		for (int i = 0; i < ABILITY_COUNT; ++i)
+		{
+			if (!(showNewActiveAbility[i] && isAnimating && isBoardAnimating)) continue;
+		
+			//アクティブになった時に表示するボード
+			DirectX::XMFLOAT2 scaledActiveBoardPosition = screenScaler.Scale(activeAbilityCurrentPosition);
+			DirectX::XMFLOAT2 scaledActiveBoardSize = screenScaler.ScaleSize(activeAbilitySpriteData->size);
+			activeAbilitySprite->render(dc,
+				scaledActiveBoardPosition.x, scaledActiveBoardPosition.y,
+				scaledActiveBoardSize.x, scaledActiveBoardSize.y,
+				activeAbilitySpriteData->color.x, activeAbilitySpriteData->color.y, activeAbilitySpriteData->color.z, activeAbilitySpriteData->color.w,
+				activeAbilitySpriteData->rotation);
+
+			//アクティブになった時に表示するアイコン
+			DirectX::XMFLOAT2 scaledActiveIconPosition = screenScaler.Scale(activeAbilityIconCurrentPosition[i]);
+			DirectX::XMFLOAT2 scaledActiveIconSize = screenScaler.ScaleSize(activeAbilitySprites[i]->spriteData->size);
+			activeAbilitySprites[i]->iconSprite->render(dc,
+				scaledActiveIconPosition.x, scaledActiveIconPosition.y,
+				scaledActiveIconSize.x, scaledActiveIconSize.y,
+				activeAbilitySpriteData->color.x, activeAbilitySpriteData->color.y, activeAbilitySpriteData->color.z, activeAbilitySpriteData->color.w,
+				activeAbilitySpriteData->rotation);
+
+			
+		}
+		
 	}
 
 	
@@ -924,6 +984,8 @@ void SpecialAbility::RollRoundActivation()
 			ability.isActiveThisRound = false;
 		}
 	}
+
+	animationCount = 0; // アニメーションカウントをリセット
 }
 
 float SpecialAbility::GetBallVelocityBonus() const
@@ -1057,6 +1119,173 @@ void SpecialAbility::TriggerShowAbilities()
 			abilitySprites[i]->iconPosition = { startX, 1000.0f };
 			abilitySprites[i]->iconSize = { 180.0f, 30.0f };
 			startX += spacingX;
+		}
+	}
+}
+
+void SpecialAbility::TriggerActiveAbilityAnimation()
+{
+	//アクティブになった能力のアイコンを右側に表示する
+	float startY = 400.0f;
+	float spacingY = 90.0f;
+	
+	if (!isAnimating)
+	{
+		for (int i = 0; i < ABILITY_COUNT; ++i) showNewActiveAbility[i] = false;
+	}
+
+	bool newActive = false;
+	bool showNewActive[ABILITY_COUNT] = {  };
+
+	//アクティブになった能力のアイコンを右側に表示する
+	for(int i = 0; i < ABILITY_COUNT; ++i)
+	{
+		auto& ability = abilities[i];
+
+		bool now = ability.isOwned && ability.isActiveThisRound
+			&& ((ability.condition && ability.condition())
+				|| (ability.ballCondition && ability.ballCondition())
+				|| (ability.ballPenaltyCondition && ability.ballPenaltyCondition()));
+
+		//前回の状態と現在の状態を比較して、新しくアクティブになった能力を検出する
+		//(前回は非アクティブで、現在はアクティブになった場合)
+		if (now && !wasActive[i])
+		{
+			newActive = true;
+			showNewActive[i] = true;
+		}
+		
+		wasActive[i] = now;//前回の状態を保存する
+
+	}
+
+	//新しくアクティブになった能力がある場合、アニメーションを開始する
+	if (newActive)
+	{
+		activeCount = 0;
+		for(int i = 0; i < ABILITY_COUNT; ++i)
+		{
+			//新しくアクティブになった能力のアイコンを表示するフラグを更新する
+			showNewActiveAbility[i] = showNewActive[i];
+
+			if (showNewActive[i])
+			{
+				float targetY = startY + (activeCount * spacingY);
+				activeAbilityIconStartPosition[i] = { 2000.0f, targetY };
+				activeAbilityIconTargetPosition[i] = { 1435.0f, targetY };
+				activeCount++;
+			}
+		}
+
+		isAnimating = true;
+		animationCount = 1;
+		abilityIconAnimationTime = 0.0f;
+	}
+
+}
+
+void SpecialAbility::UpdateActiveAbilityAnimation(float elapsedTime)
+{
+	if (isAnimating)
+	{
+		abilityIconAnimationTime += elapsedTime;
+
+		float time = abilityIconAnimationTime / ANIMATION_DURATION;// アニメーションの進行度（0.0～1.0）
+
+		for (int i = 0; i < ABILITY_COUNT; ++i)
+		{
+			if (time <= 0.0f)
+			{
+				activeAbilityIconCurrentPosition[i] = activeAbilityIconStartPosition[i];
+			}
+
+			if (time < 1.0f)
+			{
+				if (time < 0.2f)
+				{
+					float t = time / 0.2f;// 0.2秒で移動
+					activeAbilityIconCurrentPosition[i] = UiEasing::Lerp(
+						activeAbilityIconStartPosition[i],
+						activeAbilityIconTargetPosition[i],
+						t, UiEasing::EasingType::OutBack);
+				}
+				else if (time > 0.8f)
+				{
+					float t = (time - 0.8f) / 0.2f;// 0.2秒で移動
+					activeAbilityIconCurrentPosition[i] = UiEasing::Lerp(
+						activeAbilityIconTargetPosition[i],
+						activeAbilityIconStartPosition[i],
+						t, UiEasing::EasingType::InBack);
+				}
+				else
+				{
+					//アニメーションが終わったら、アイコンの位置をターゲット位置に固定する
+					activeAbilityIconCurrentPosition[i] = activeAbilityIconTargetPosition[i];
+				}
+			}
+			else
+			{
+				isAnimating = false;
+				activeAbilityIconCurrentPosition[i] = activeAbilityIconStartPosition[i];
+			}
+		}
+	}
+}
+
+void SpecialAbility::TriggerActiveBoardAnimation()
+{
+	float startY = 310.0f;
+
+	//アクティブになった能力があれば、ボードのアニメーションを開始する
+	if (!isBoardAnimating && isAnimating)
+	{
+		activeAbilityStartPosition = { 2000.0f, startY };
+		activeAbilityTargetPosition = { 1400.0f, startY };
+		isBoardAnimating = true;
+		abilityBoardAnimationTime = 0.0f;
+	}
+	
+}
+
+void SpecialAbility::UpdateActiveBoardAnimation(float elapsedTime)
+{
+	if (isBoardAnimating)
+	{
+		abilityBoardAnimationTime += elapsedTime;
+		float time = abilityBoardAnimationTime / ANIMATION_DURATION;// アニメーションの進行度（0.0～1.0）
+		if (time < 1.0f)
+		{
+			if (time <= 0.0f)
+			{
+				activeAbilityCurrentPosition = activeAbilityStartPosition;
+			}
+
+			if (time < 0.2f)
+			{
+				float t = time / 0.2f;// 0.2秒で移動
+				activeAbilityCurrentPosition = UiEasing::Lerp(
+					activeAbilityStartPosition,
+					activeAbilityTargetPosition,
+					t, UiEasing::EasingType::OutBack);
+			}
+			else if (time > 0.8f)
+			{
+				float t = (time - 0.8f) / 0.2f;// 0.2秒で移動
+				activeAbilityCurrentPosition = UiEasing::Lerp(
+					activeAbilityTargetPosition,
+					activeAbilityStartPosition,
+					t, UiEasing::EasingType::InBack);
+			}
+			else
+			{
+				//アニメーションが終わったら、アイコンの位置をターゲット位置に固定する
+				activeAbilityCurrentPosition = activeAbilityTargetPosition;
+			}
+		}
+		else
+		{
+			isBoardAnimating = false;
+			activeAbilityCurrentPosition = activeAbilityStartPosition;
 		}
 	}
 }

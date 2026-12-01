@@ -59,6 +59,7 @@ void scene_game::initialize()
 	Pitcher::Instance().SetIntroSequence(&gameIntroSequence);
 	Player::Instance().SetIntroSequence(&gameIntroSequence);
 	ballSprite::Instance().SetIntroSequence(&gameIntroSequence);
+	SpecialAbility::Instance().SetIntroSequence(&gameIntroSequence);
 
     // カメラ設定をここに移動
     float screenWidth = Graphics::Instance().GetScreenWidth();

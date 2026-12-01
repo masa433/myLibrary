@@ -2,6 +2,8 @@
 #include "FontRenderer.h"
 #include "sprite.h"
 #include "Player.h"
+#include "UiEasing.h"
+#include "GameIntroSequence.h"
 
 #define ABILITY_COUNT 24
 #define BATTER_COUNT 24
@@ -324,6 +326,11 @@ public:
 		return abilities[static_cast<int>(AbilityID::SelectEye)].isOwned;
 	}
 
+	//アニメーション用関数
+	void TriggerActiveAbilityAnimation();
+	void UpdateActiveAbilityAnimation(float elapsedTime);
+	void TriggerActiveBoardAnimation();
+	void UpdateActiveBoardAnimation(float elapsedTime);
 
 private:
 
@@ -376,6 +383,18 @@ private:
 	};
 
 	std::unique_ptr<AbilitySprite> abilitySprites[ABILITY_COUNT];
+	std::unique_ptr<AbilitySprite> activeAbilitySprites[ABILITY_COUNT];
+
+	DirectX::XMFLOAT2 activeAbilityIconStartPosition[ABILITY_COUNT] = { {2000.0f, 0.0f} };
+	DirectX::XMFLOAT2 activeAbilityIconTargetPosition[ABILITY_COUNT] = { {1500.0f, 0.0f} };
+	DirectX::XMFLOAT2 activeAbilityIconCurrentPosition[ABILITY_COUNT] = { activeAbilityIconStartPosition[0] };
+
+	std::unique_ptr<Sprite> activeAbilitySpriteData;
+	std::unique_ptr<sprite> activeAbilitySprite;
+
+	DirectX::XMFLOAT2 activeAbilityStartPosition = { 2000.0f, 0.0f };
+	DirectX::XMFLOAT2 activeAbilityTargetPosition = { 1500.0f, 0.0f };
+	DirectX::XMFLOAT2 activeAbilityCurrentPosition = activeAbilityStartPosition;
 
 	//シェーダー関連
 	Microsoft::WRL::ComPtr<ID3D11VertexShader>  spriteVS;
@@ -432,6 +451,7 @@ private:
 		float shopAppearanceRate = 0.0f; // ショップでの出現率
 		float shopDiscountRate = 0.0f; // ショップでの割引率
 		int addBallCount = 0; // 追加ボール数
+		bool isAlreadyActive = false; //すでにアクティブかどうか
 
 	};
 
@@ -445,6 +465,18 @@ private:
 	AbilityData abilities[ABILITY_COUNT];
 
 	std::mt19937 rng{ std::random_device{}() }; // 乱数生成器
+
+	//特殊能力のUIアニメーション用変数
+	float abilityIconAnimationTime = 0.0f;
+	float abilityBoardAnimationTime = 0.0f;
+	const float ANIMATION_DURATION = 2.0f; // アニメーションの総時間
+	bool isAnimating = false; // アニメーション中かどうか
+	bool isBoardAnimating = false; // ボードアニメーション中かどうか
+	int animationCount = 0; // アニメーションの回数
+	int activeCount = 0; // アクティブ能力の数
+	bool wasActive[ABILITY_COUNT] = {  }; // 前回のフレームでアクティブだったかどうかを記録する配列
+	bool showNewActiveAbility[ABILITY_COUNT] = {  }; // 新しいアクティブ能力を表示するかどうかを記録する配列
+	int ResetAnimationCount() { return animationCount = 0; } // アニメーション回数をリセットする関数
 
 private:
 
@@ -469,6 +501,9 @@ private:
 public:
 	// コンソールログへのポインタをセット
 	void SetConsoleLog(std::vector<std::string>* log) { consoleLog = log; }
+
+	void SetIntroSequence(const GameIntroSequence* sequence) { intro = sequence; }
+
 
 private:
 	std::vector<std::string>* consoleLog = nullptr;
@@ -502,4 +537,7 @@ private:
 		default: return "";
 		}
 	}
+
+	const GameIntroSequence* intro = nullptr; // ゲームイントロシーケンスへのポインタ
+
 };
