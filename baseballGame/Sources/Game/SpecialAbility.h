@@ -4,6 +4,8 @@
 #include "Player.h"
 #include "UiEasing.h"
 #include "GameIntroSequence.h"
+#include "..\Sources\Audio\AudioSource.h"
+#include "..\Sources\Audio\Audio.h"
 
 #define ABILITY_COUNT 24
 #define BATTER_COUNT 24
@@ -540,4 +542,5 @@ private:
 
 	const GameIntroSequence* intro = nullptr; // ゲームイントロシーケンスへのポインタ
 
+	AudioSource* activeAbilitySound = nullptr; // アクティブ能力発動時のサウンド
 };

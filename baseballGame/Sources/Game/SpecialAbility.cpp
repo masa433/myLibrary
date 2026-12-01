@@ -177,6 +177,8 @@ void SpecialAbility::Initialize(ID3D11Device* device)
 		1024, 1024,
 		&trackingDataCodepoints);
 
+	activeAbilitySound = Audio::Instance().LoadAudioSource(".\\resources\\sounds\\SE\\ActiveAbility.wav", SoundType::SE);
+
 	powerRankFontData.position = { 200.0f, 965.0f };
 	powerRankFontData.scale = 1.0f;
 	powerRankFontData.color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -523,6 +525,8 @@ void SpecialAbility::Uninitialize()
 
 	consoleLog = nullptr;
 	intro = nullptr;
+	delete activeAbilitySound;
+	activeAbilitySound = nullptr;
 }
 
 void SpecialAbility::Update(float elapsedTime)
@@ -614,6 +618,10 @@ void SpecialAbility::Update(float elapsedTime)
 		TriggerActiveBoardAnimation();
 		UpdateActiveBoardAnimation(elapsedTime);
 	}
+	if (Pitcher::Instance().GetCurrentState() == Pitcher::State::Throwing)
+	{
+		isBoardAnimating = false;
+	}
 
 	if(RoundManager::Instance().IsShopState())
 	{
@@ -667,7 +675,7 @@ void SpecialAbility::Render()
 			if (!(showNewActiveAbility[i] && isAnimating && isBoardAnimating)) continue;
 		
 			//アクティブになった時に表示するボード
-			DirectX::XMFLOAT2 scaledActiveBoardPosition = screenScaler.Scale(activeAbilityCurrentPosition);
+			DirectX::XMFLOAT2 scaledActiveBoardPosition = screenScaler.Scale(activeAbilityTargetPosition);
 			DirectX::XMFLOAT2 scaledActiveBoardSize = screenScaler.ScaleSize(activeAbilitySpriteData->size);
 			activeAbilitySprite->render(dc,
 				scaledActiveBoardPosition.x, scaledActiveBoardPosition.y,
@@ -1144,8 +1152,8 @@ void SpecialAbility::TriggerActiveAbilityAnimation()
 
 		bool now = ability.isOwned && ability.isActiveThisRound
 			&& ((ability.condition && ability.condition())
-				|| (ability.ballCondition && ability.ballCondition())
-				|| (ability.ballPenaltyCondition && ability.ballPenaltyCondition()));
+				|| (ability.ballCondition)
+				|| (ability.ballPenaltyCondition));
 
 		//前回の状態と現在の状態を比較して、新しくアクティブになった能力を検出する
 		//(前回は非アクティブで、現在はアクティブになった場合)
@@ -1175,6 +1183,11 @@ void SpecialAbility::TriggerActiveAbilityAnimation()
 				activeAbilityIconTargetPosition[i] = { 1435.0f, targetY };
 				activeCount++;
 			}
+		}
+
+		if(activeAbilitySound)
+		{
+			activeAbilitySound->PlayOneShot();
 		}
 
 		isAnimating = true;
