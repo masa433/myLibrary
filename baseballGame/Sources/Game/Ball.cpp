@@ -477,8 +477,8 @@ void Ball::ApplyPitchPhysics(bool isKnuckleball, const physx::PxVec3& windVeloci
 	physx::PxVec3 currentVelocity = collider->getLinearVelocity();
 	velocity = { currentVelocity.x, currentVelocity.y, currentVelocity.z };
 
-	physx::PxVec3 relativeVelocity = currentVelocity - windVelocity;
-	relativeSpeed = relativeVelocity.magnitude();
+	physx::PxVec3 relativeVelocity = currentVelocity - windVelocity;//相対速度ベクトル(m/s)
+	relativeSpeed = relativeVelocity.magnitude();//相対速度(m/s)
 
 	
 	
@@ -493,18 +493,18 @@ void Ball::ApplyPitchPhysics(bool isKnuckleball, const physx::PxVec3& windVeloci
 		collider->addForce(dragForce, physx::PxForceMode::eFORCE);//抗力を加える
 	}
 
-	physx::PxVec3 angularVelocity = collider->getAngularVelocity();
-	angularSpeed = angularVelocity.magnitude();
+	physx::PxVec3 angularVelocity = collider->getAngularVelocity();//角速度ベクトル(rad/s)
+	angularSpeed = angularVelocity.magnitude();//角速度(rad/s)
 
 	// マグナス力の計算
 	if (relativeSpeed > 0.0f && angularSpeed > 0.0f)
 	{
-		spinParameter = (BALL_RADIUS * angularSpeed) / relativeSpeed;
+		spinParameter = (BALL_RADIUS * angularSpeed) / relativeSpeed;//スピンパラメータの計算	
 		float liftCoeff = 1.0f * spinParameter;//揚力係数の計算
 		if (liftCoeff > 0.5f) liftCoeff = 0.5f;//揚力係数の上限を設定
 		magnusMag = 0.5f * AIR_DENSITY * relativeSpeed * relativeSpeed * liftCoeff * ballArea;//マグナス力の大きさ
 
-		physx::PxVec3 magnusDir = angularVelocity.cross(relativeVelocity);//マグナス力の方向は回転軸と速度ベクトルの外積で決まる
+		physx::PxVec3 magnusDir = angularVelocity.cross(relativeVelocity);//マグナス力の方向は角速度ベクトルと相対速度ベクトルの外積で決まる
 		if (magnusDir.magnitudeSquared() > 0.0f)
 		{
 			magnusDir.normalize();
