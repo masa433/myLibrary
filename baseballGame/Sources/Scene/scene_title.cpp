@@ -289,7 +289,7 @@ void scene_title::update(float elapsed_time)
 		}
 	}
 
-	UpdateLogoAnimation(elapsed_time);
+	//UpdateLogoAnimation(elapsed_time);
 
 	enableShadowTime += elapsed_time;
 
