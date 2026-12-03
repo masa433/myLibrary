@@ -7,29 +7,25 @@ struct ReplayFrame
 	float time; //投球開始からの経過時間
 
 	DirectX::XMFLOAT3 pitcherPosition; //ピッチャーの位置
-	DirectX::XMFLOAT3 pitcherRotation; //ピッチャーの回転（クォータニオン）
+	//DirectX::XMFLOAT3 pitcherRotation; //ピッチャーの回転（クォータニオン）
 	int pitcherCurrentAnimationIndex; //ピッチャーのアニメーションインデックス
 	float pitcherAnimationTime; //ピッチャーのアニメーションタイム
 	bool hasThrownBall; //ピッチャーがボールを投げたかどうか
 
 	DirectX::XMFLOAT3 batterPosition; //バッターの位置
-	DirectX::XMFLOAT3 batterRotation; //バッターの回転（クォータニオン）
+	//DirectX::XMFLOAT3 batterRotation; //バッターの回転（クォータニオン）
 	int batterCurrentAnimationIndex; // バッターのアニメーションインデックス
 	float batterAnimationTime; //バッターのアニメーションタイム
 	bool hasCollidedWithBat; //ボールがバットに当たったかどうか
 
 	//ボールの位置
 	DirectX::XMFLOAT3 ballPosition; //ボールの位置
-	DirectX::XMFLOAT3 ballVelocity; //ボールの速度
+	//DirectX::XMFLOAT3 ballVelocity; //ボールの速度
 	DirectX::XMFLOAT4 ballRotation; //ボールの回転（クォータニオン）
 
 	//打球速度と打球角度
 	float ballSpeedKmh; //打球速度（km/h）
 	float ballLaunchAngleDegrees; //打球角度（度）
-
-	//カメラ
-	DirectX::XMFLOAT3 cameraEyePosition; //カメラの位置
-	DirectX::XMFLOAT3 cameraFocusPosition; //カメラの注視点
 
 };
 
@@ -85,22 +81,21 @@ public:
 	void ResetReplayFrame(ReplayFrame& frame)
 	{
 		frame.pitcherPosition = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-		frame.pitcherRotation = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+		//frame.pitcherRotation = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 		frame.pitcherCurrentAnimationIndex = 0;
 		frame.pitcherAnimationTime = 0.0f;
 		frame.hasThrownBall = false;
 		frame.batterPosition = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-		frame.batterRotation = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+		//frame.batterRotation = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 		frame.batterCurrentAnimationIndex = 0;
 		frame.batterAnimationTime = 0.0f;
 		frame.hasCollidedWithBat = false;
 		frame.ballPosition = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-		frame.ballVelocity = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+		//frame.ballVelocity = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 		frame.ballRotation = DirectX::XMFLOAT4(1.0f, 0.0f, 0.0f, 1.0f);
 		frame.ballSpeedKmh = 0.0f;
 		frame.ballLaunchAngleDegrees = 45.0f;
-		frame.cameraEyePosition = DirectX::XMFLOAT3(10.5f, 2.5f, -10.5f);
-		frame.cameraFocusPosition = DirectX::XMFLOAT3(10.5f, 2.5f, -9.5f);
+	
 	}
 
 public:

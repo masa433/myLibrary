@@ -705,14 +705,14 @@ void scene_game::update(float elapsed_time)
 
         //ピッチャーの位置と回転を保存
         frame.pitcherPosition = Pitcher::Instance().GetPosition();
-        frame.pitcherRotation = Pitcher::Instance().GetAngle();
+        //frame.pitcherRotation = Pitcher::Instance().GetAngle();
         frame.pitcherAnimationTime = Pitcher::Instance().GetAnimationTime();
         frame.pitcherCurrentAnimationIndex = Pitcher::Instance().GetCurrentAnimationIndex();
         frame.hasThrownBall = Pitcher::Instance().GetIsBallThrown();
 
         //バッターの位置と回転を保存
         frame.batterPosition = Player::Instance().GetPosition();
-        frame.batterRotation = Player::Instance().GetAngle();
+        //frame.batterRotation = Player::Instance().GetAngle();
         frame.batterAnimationTime = Player::Instance().GetAnimationTime();
         frame.batterCurrentAnimationIndex = Player::Instance().GetCurrentAnimationIndex();
 
@@ -720,17 +720,12 @@ void scene_game::update(float elapsed_time)
 
         //ボールの位置と速度を保存
         frame.ballPosition = Ball::Instance().GetWorldPosition();
-        frame.ballVelocity = Ball::Instance().GetVelocity();
+        //frame.ballVelocity = Ball::Instance().GetVelocity();
         frame.ballRotation = Ball::Instance().GetRotationQuat();
 
 		//打球速度と打球角度を保存
 		frame.ballSpeedKmh = Physics::Instance().GetBallSpeed();
 		frame.ballLaunchAngleDegrees = Physics::Instance().GetBallAngle();
-		
-        ////カメラの位置と回転を保存
-        //Camera& camera = Camera::Instance();
-        //frame.cameraEyePosition = camera.GetEye();
-        //frame.cameraFocusPosition = camera.GetFocus();
 
         ReplayManager::Instance().RecordFrame(frame, elapsed_time);
     }

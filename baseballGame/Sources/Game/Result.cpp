@@ -205,18 +205,18 @@ void Result::Update(float elapsedTime)
 
 		//リプレイのフレーム情報を使って、必要な処理を行う
 		Pitcher::Instance().SetPosition(DirectX::XMFLOAT3(frame.pitcherPosition));
-		Pitcher::Instance().SetAngle(DirectX::XMFLOAT3(frame.pitcherRotation));
+		//Pitcher::Instance().SetAngle(DirectX::XMFLOAT3(frame.pitcherRotation));
 		Pitcher::Instance().SetAnimationState(frame.pitcherCurrentAnimationIndex, frame.pitcherAnimationTime);
 		Pitcher::Instance().SetIsBallThrown(frame.hasThrownBall);
 
 		Player::Instance().SetPosition(DirectX::XMFLOAT3(frame.batterPosition));
-		Player::Instance().SetAngle(DirectX::XMFLOAT3(frame.batterRotation));
+		//Player::Instance().SetAngle(DirectX::XMFLOAT3(frame.batterRotation));
 		Player::Instance().SetAnimationState(frame.batterCurrentAnimationIndex, frame.batterAnimationTime);
 
 		Ball::Instance().SetHasCollidedWithBat(frame.hasCollidedWithBat);
 
 		Ball::Instance().SetWorldPosition(DirectX::XMFLOAT3(frame.ballPosition));
-		Ball::Instance().SetVelocity(DirectX::XMFLOAT3(frame.ballVelocity));
+		//Ball::Instance().SetVelocity(DirectX::XMFLOAT3(frame.ballVelocity));
 		Ball::Instance().SetRotationQuat(DirectX::XMFLOAT4(frame.ballRotation));
 
 		//打球速度と打球角度

@@ -59,9 +59,16 @@ void ReplayManager::RecordFrame(const ReplayFrame& frame, float elapsedTime)
 	if (isRecording)
 	{
 		recordElapsedTime += elapsedTime;//記録中の経過時間を更新
-		ReplayFrame f = frame;
-		f.time = recordElapsedTime;//フレームの時間を記録中の経過時間に設定
-		replayFrames.push_back(f);//リプレイデータを追加
+
+		//2フレームに1回だけ記録する（フレームレートが144fpsの場合、約72fpsで記録される）
+		if (replayFrames.empty() || recordElapsedTime - replayFrames.back().time >= 0.0139f)//0.0139秒ごとに記録する（72fps相当）
+		{
+			ReplayFrame f = frame;
+			f.time = recordElapsedTime;//フレームの時間を記録中の経過時間に設定
+			replayFrames.push_back(f);//リプレイデータを追加
+		}
+
+		
 	}
 }
 
@@ -122,10 +129,12 @@ void ReplayManager::SaveRecording(float elapsedTime)
 			if(BallDistance::Instance().HasUpdatedMaxDistance())
 			{
 				//最高飛距離を更新していたら録画データを保存する
-				savedReplayList = replayFrames;
+				savedReplayList = std::move(replayFrames);//保存の瞬間に一時的に2倍になるので、replayFramesをmoveすることでメモリの再確保を防ぐ
+				replayFrames.clear();//保存後にreplayFramesをクリア
 				if(consoleLog)
 				{
 					consoleLog->push_back(u8"最高飛距離を更新したため、録画を保存しました");
+					consoleLog->push_back(u8"保存されたリプレイのフレーム数: " + std::to_string(savedReplayList.size()) + "\n");
 				}
 			}
 			//ヒットの時に最高飛距離を更新しても、ホームランをすでに打っていれば保存しない
@@ -297,7 +306,7 @@ ReplayFrame ReplayManager::LerpFrame(const ReplayFrame& frame1, const ReplayFram
 
 	//位置の線形補間
 	XMStoreFloat3(&result.pitcherPosition, XMVectorLerp(XMLoadFloat3(&frame1.pitcherPosition), XMLoadFloat3(&frame2.pitcherPosition), t));
-	XMStoreFloat3(&result.pitcherRotation, XMVectorLerp(XMLoadFloat3(&frame1.pitcherRotation), XMLoadFloat3(&frame2.pitcherRotation), t));
+	//XMStoreFloat3(&result.pitcherRotation, XMVectorLerp(XMLoadFloat3(&frame1.pitcherRotation), XMLoadFloat3(&frame2.pitcherRotation), t));
 	if(frame1.pitcherCurrentAnimationIndex == frame2.pitcherCurrentAnimationIndex)
 	{
 		//アニメーションインデックスが同じ場合は、アニメーションタイムを補間
@@ -312,7 +321,7 @@ ReplayFrame ReplayManager::LerpFrame(const ReplayFrame& frame1, const ReplayFram
 	result.hasThrownBall = (t < 0.5f) ? frame1.hasThrownBall : frame2.hasThrownBall;
 
 	XMStoreFloat3(&result.batterPosition, XMVectorLerp(XMLoadFloat3(&frame1.batterPosition), XMLoadFloat3(&frame2.batterPosition), t));
-	XMStoreFloat3(&result.batterRotation, XMVectorLerp(XMLoadFloat3(&frame1.batterRotation), XMLoadFloat3(&frame2.batterRotation), t));
+	//XMStoreFloat3(&result.batterRotation, XMVectorLerp(XMLoadFloat3(&frame1.batterRotation), XMLoadFloat3(&frame2.batterRotation), t));
 	if(frame1.batterCurrentAnimationIndex == frame2.batterCurrentAnimationIndex)
 	{//アニメーションインデックスが同じ場合は、アニメーションタイムを補間
 		result.batterCurrentAnimationIndex = frame1.batterCurrentAnimationIndex;
@@ -327,11 +336,8 @@ ReplayFrame ReplayManager::LerpFrame(const ReplayFrame& frame1, const ReplayFram
 	result.hasCollidedWithBat = (t < 0.5f) ? frame1.hasCollidedWithBat : frame2.hasCollidedWithBat;
 
 	XMStoreFloat3(&result.ballPosition, XMVectorLerp(XMLoadFloat3(&frame1.ballPosition), XMLoadFloat3(&frame2.ballPosition), t));
-	XMStoreFloat3(&result.ballVelocity, XMVectorLerp(XMLoadFloat3(&frame1.ballVelocity), XMLoadFloat3(&frame2.ballVelocity), t));
+	//XMStoreFloat3(&result.ballVelocity, XMVectorLerp(XMLoadFloat3(&frame1.ballVelocity), XMLoadFloat3(&frame2.ballVelocity), t));
 	XMStoreFloat4(&result.ballRotation, XMQuaternionSlerp(XMLoadFloat4(&frame1.ballRotation), XMLoadFloat4(&frame2.ballRotation), t));
-
-	XMStoreFloat3(&result.cameraEyePosition, XMVectorLerp(XMLoadFloat3(&frame1.cameraEyePosition), XMLoadFloat3(&frame2.cameraEyePosition), t));
-	XMStoreFloat3(&result.cameraFocusPosition, XMVectorLerp(XMLoadFloat3(&frame1.cameraFocusPosition), XMLoadFloat3(&frame2.cameraFocusPosition), t));
 
 	//打球速度と打球角度の補間
 	result.ballSpeedKmh = frame1.ballSpeedKmh + (frame2.ballSpeedKmh - frame1.ballSpeedKmh) * t;//打球速度の線形補間
