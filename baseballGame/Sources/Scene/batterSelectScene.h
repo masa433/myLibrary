@@ -42,10 +42,11 @@ private:
 	//	選手のリスト
 	std::unique_ptr<ScrollView> playerScrollView;
 
+	static const int fontCount = 2; // フォントの数
 	
 	ButtonManager buttonManager; // ボタンマネージャーのインスタンス
 	FontRenderer fontRenderer;
-	DirectX::XMFLOAT2 fontPosition =  {1680.0f, 857.0f};
+	DirectX::XMFLOAT2 fontPosition[fontCount] = { {1720.0f, 857.0f}, {1090.0f, 915.0f} };
 	float fontSize = 1.0f;
 	DirectX::XMFLOAT4 fontColor = { 1.0f,1.0f,1.0f,1.0f };
 

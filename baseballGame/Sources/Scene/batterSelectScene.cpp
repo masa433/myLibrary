@@ -63,7 +63,7 @@ void batterSelectScene::initialize()
 	const int screenHeight = static_cast<int>(Graphics::Instance().GetScreenHeight());
 
 	std::vector<int> pitchInfoCodepoints = FontRenderer::Utf8ToCodepoints(
-		u8"詳細確認");
+		u8"詳細確認バッター");
 
 	fontRenderer.Initialize(device,
 		L".\\resources\\fonts\\GenJyuuGothic-P-Bold.ttf", // 日本語対応フォント
@@ -616,23 +616,34 @@ void batterSelectScene::render(float elapsedTime)
 	
 	if (fontRenderer.IsValid())
 	{
-		
-		DirectX::XMFLOAT2 scaledFontPos = screenScaler.Scale(fontPosition);
-		const float scaledFontSize = fontSize * screenScaler.GetUniformScale(); // フォントサイズもスケーリング
+		for (int i = 0; i < fontCount; ++i)
+		{
+			DirectX::XMFLOAT2 scaledFontPos = screenScaler.Scale(fontPosition[i]);
+			const float scaledFontSize = fontSize * screenScaler.GetUniformScale(); // フォントサイズもスケーリング
 
-		float textWidth, textHeight;
+			float textWidth, textHeight;
 
-		fontRenderer.MeasureText(u8"詳細確認", scaledFontSize, textWidth, textHeight);
+			fontRenderer.MeasureText(u8"詳細確認バッター", scaledFontSize, textWidth, textHeight);
 
-		float drawX = scaledFontPos.x - textWidth / 2.0f; // 中央揃えのためにX座標を調整
-		float drawY = scaledFontPos.y - textHeight / 2.0f; // 中央揃えのためにY座標を調整
+			float drawX = scaledFontPos.x - textWidth / 2.0f; // 中央揃えのためにX座標を調整
+			float drawY = scaledFontPos.y - textHeight / 2.0f; // 中央揃えのためにY座標を調整
 
-		
-		
-		fontRenderer.DrawTextW(dc,
-			u8"詳細確認",
-			drawX, drawY, scaledFontSize,
-			fontColor.x, fontColor.y, fontColor.z, fontColor.w * returnAlpha);
+
+			if(i == 0)
+			{
+				fontRenderer.DrawTextW(dc,
+					u8"詳細確認",
+					drawX, drawY, scaledFontSize,
+					fontColor.x, fontColor.y, fontColor.z, fontColor.w * returnAlpha);
+			}
+			else
+			{
+				fontRenderer.DrawTextW(dc,
+					u8"バッター詳細",
+					drawX, drawY, scaledFontSize,
+					fontColor.x, fontColor.y, fontColor.z, fontColor.w * uiAlpha);
+			}
+		}
 			
 		
 	}
@@ -836,8 +847,11 @@ void batterSelectScene::DrawGUI()
 			ImGui::DragFloat2("pitcherInfo Position", &pitcherSpriteDataArray[selectedPitcherIndex]->position.x, 1.0f);
 			ImGui::DragFloat2("pitcherInfo Size", &pitcherSpriteDataArray[selectedPitcherIndex]->size.x, 1.0f);
 
-			
-			ImGui::DragFloat2("font Position", &fontPosition.x, 1.0f);
+			for(int i = 0; i < fontCount; ++i)
+			{
+				std::string label = "font Position " + std::to_string(i);
+				ImGui::DragFloat2(label.c_str(), &fontPosition[i].x, 1.0f);
+			}
 			
 			ImGui::DragFloat("font Size", &fontSize, 1.0f, 1.0f, 100.0f);
 			ImGui::ColorEdit4("font Color", &fontColor.x);
