@@ -1143,7 +1143,7 @@ void ballSprite::Render()
 		else if(display == BallDisplayMode::Target)
 		{
 			// AIターゲットのドットを描画する(ストレートの時は描画しない)
-			if (eyeForPitchDotSprite && eyeForPitchDotSpriteData && !Pitcher::Instance().GetIsBallThrown() && SpecialAbility::Instance().HasSelectEye())
+			if (eyeForPitchDotSprite && eyeForPitchDotSpriteData && !Pitcher::Instance().GetIsBallThrown())
 			{
 				const int dotCount = GetDotCountFromPitchBreakGrade(Pitcher::Instance().GetCurrentPitchBreakGrade());// 変化量の大きさに応じてドットの数を決定
 

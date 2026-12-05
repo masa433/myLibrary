@@ -42,11 +42,10 @@ private:
 	//	選手のリスト
 	std::unique_ptr<ScrollView> playerScrollView;
 
-	static const int fontCount = 2; // フォントの数
 	
 	ButtonManager buttonManager; // ボタンマネージャーのインスタンス
 	FontRenderer fontRenderer;
-	DirectX::XMFLOAT2 fontPosition[fontCount] = { {1680.0f, 857.0f}, {680.0f, 857.0f} };
+	DirectX::XMFLOAT2 fontPosition =  {1680.0f, 857.0f};
 	float fontSize = 1.0f;
 	DirectX::XMFLOAT4 fontColor = { 1.0f,1.0f,1.0f,1.0f };
 
@@ -155,6 +154,7 @@ private:
 
 	float transitionTimer = 0.0f;// 遷移演出の経過時間
 
+	float buttonAlpha = 1.0f; // ボタンの透明度
 	float uiAlpha = 1.0f; // UIの透明度
 	float returnAlpha = 0.0f; // 戻るボタンの透明度
 	float batterImageAlpha = 0.0f;

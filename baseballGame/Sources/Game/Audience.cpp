@@ -325,7 +325,6 @@ void Audience::DrawGUI()
 			"MaleParker",
 			"Suits",
 			"Elderly",
-			"Child"
 		};
 
 		int currentModelTypeIndex = static_cast<int>(currentModelType);

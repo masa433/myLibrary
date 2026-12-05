@@ -172,6 +172,7 @@ void batterSelectScene::initialize()
 
 	currentState = SequenceState::Selecting;
 	uiAlpha = 1.0f;
+	buttonAlpha = 1.0f;
 	returnAlpha = 0.0f;
 	batterImageAlpha = 0.0f;
 	transitionTimer = 0.0f;
@@ -223,7 +224,9 @@ void batterSelectScene::update(float elapsed_time)
 	prevHomePressed = homePressed;
 
 	// ボタンマネージャーの更新は、選手選択中または遷移完了後にのみ行う
-	if(currentState == SequenceState::Selecting || currentState == SequenceState::Finished || currentState == SequenceState::ShowPitcherParam || currentState == SequenceState::ShowBatterParam)
+	if ((currentState == SequenceState::Selecting || currentState == SequenceState::Finished ||
+		currentState == SequenceState::ShowPitcherParam || currentState == SequenceState::ShowBatterParam) &&
+		!buttonManager.IsButtonAlphaZero())
 	{
 		buttonManager.Update(elapsed_time);
 	}
@@ -236,6 +239,7 @@ void batterSelectScene::update(float elapsed_time)
 		case SequenceState::Selecting:
 		{
 			uiAlpha = 1.0f;
+			buttonAlpha = 1.0f;
 			returnAlpha = 0.0f;
 			batterImageAlpha = 0.0f;
 			for (auto& effect : burstList)
@@ -263,6 +267,14 @@ void batterSelectScene::update(float elapsed_time)
 				}
 			}
 
+			if (buttonManager.IsShowBatterParamRequested())
+			{
+				transitionTimer = 0.0f; // 遷移演出のタイマーをリセット
+				buttonManager.ResetShowBatterParamRequest(false);
+				currentState = SequenceState::ShowBatterParam;
+				playerScrollView->SetShowState(ShowState::ShowBatterParam); // バッターのパラメータ表示状態に切り替え
+			}
+
 			break;
 		}
 		case SequenceState::Transition:
@@ -275,6 +287,7 @@ void batterSelectScene::update(float elapsed_time)
 			// 前半: UIのフェードアウト (0 ～ uiFadeDuration)
 			float uiProgress = std::clamp(transitionTimer / uiFadeDuration, 0.0f, 1.0f);
 			uiAlpha = 1.0f - uiProgress;
+			buttonAlpha = 1.0f - uiProgress;
 			
 
 			// 後半: UIが消え終わってから光エフェクトをフェードイン
@@ -295,6 +308,7 @@ void batterSelectScene::update(float elapsed_time)
 		{
 			// 遷移完了後の処理
 			uiAlpha = 0.0f;
+			buttonAlpha = 0.0f;
 			returnAlpha = 1.0f;
 			batterImageAlpha = 1.0f;
 			paramImageAlpha = 0.0f;
@@ -338,13 +352,7 @@ void batterSelectScene::update(float elapsed_time)
 				currentState = SequenceState::ShowPitcherParam;
 			}
 
-			if (buttonManager.IsShowBatterParamRequested())
-			{
-				transitionTimer = 0.0f; // 遷移演出のタイマーをリセット
-				buttonManager.ResetShowBatterParamRequest(false);
-				currentState = SequenceState::ShowBatterParam;
-				playerScrollView->SetShowState(ShowState::ShowBatterParam); // バッターのパラメータ表示状態に切り替え
-			}
+			
 			
 
 			// シーン遷移中の処理
@@ -377,10 +385,12 @@ void batterSelectScene::update(float elapsed_time)
 			// 後半: 光エフェクトが消え終わってからUIをフェードイン
 			float uiProgress = std::clamp((transitionTimer - burstFadeDuration) / uiFadeDuration, 0.0f, 1.0f);
 			uiAlpha = uiProgress;
+			buttonAlpha = uiProgress;
 			if (transitionTimer >= uiFadeDuration + burstFadeDuration)
 			{
 				currentState = SequenceState::Selecting;
 				uiAlpha = 1.0f;
+				buttonAlpha = 1.0f;
 				returnAlpha = 0.0f;
 				batterImageAlpha = 0.0f;
 				for (auto& effect : burstList)
@@ -414,6 +424,7 @@ void batterSelectScene::update(float elapsed_time)
 			batterImageAlpha = 1.0f;
 			returnAlpha = 0.0f;
 			paramImageAlpha = 1.0f;
+			buttonAlpha = 0.0f;
 
 
 			buttonManager.ResetReturnRequest(false);
@@ -422,7 +433,7 @@ void batterSelectScene::update(float elapsed_time)
 
 			if (buttonManager.IsCloseRequested())
 			{
-				currentState = SequenceState::Finished;
+				currentState = SequenceState::Selecting;
 				buttonManager.ResetCloseRequest(false);
 				transitionTimer = 0.0f; // 遷移演出のタイマーをリセット
 				playerScrollView->SetShowState(ShowState::ShowBatterName); // 選手選択状態に戻す
@@ -495,8 +506,10 @@ void batterSelectScene::render(float elapsedTime)
 		}
 	}
 
-	buttonManager.Render(uiAlpha, ButtonManager::ButtonType::OK);
-	buttonManager.Render(uiAlpha, ButtonManager::ButtonType::Title);
+	
+	buttonManager.Render(buttonAlpha, ButtonManager::ButtonType::OK);
+	buttonManager.Render(buttonAlpha, ButtonManager::ButtonType::Title);
+	buttonManager.Render(buttonAlpha, ButtonManager::ButtonType::ShowBatterParam);
 
 	if (burstVertexShader && burstPixelShader && burstTransformBuffer && burstColorBuffer)
 	{
@@ -510,50 +523,50 @@ void batterSelectScene::render(float elapsedTime)
 	dc->OMSetDepthStencilState(renderState->GetDepthStencilState(DepthState::NoTestNoWrite), 0);
 	dc->OMSetBlendState(renderState->GetBlendState(BlendState::Additive), nullptr, 0xFFFFFFFF);
 
-	for(const auto& effect : burstList )
+		for(const auto& effect : burstList )
 
-	{
-		if (effect.alpha > 0.001f && currentState != SequenceState::ShowPitcherParam && currentState != SequenceState::ShowBatterParam)
 		{
+			if (effect.alpha > 0.001f && currentState != SequenceState::ShowPitcherParam && currentState != SequenceState::ShowBatterParam)
+			{
 
 
-			D3D11_MAPPED_SUBRESOURCE mapped;
+				D3D11_MAPPED_SUBRESOURCE mapped;
 
-			dc->Map(burstTransformBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+				dc->Map(burstTransformBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
 
-			// バーストエフェクトの中心位置をスクリーン座標に変換
-			auto* tcb = reinterpret_cast<BurstTransformBuffer*>(mapped.pData);
-			tcb->center = screenScaler.Scale(effect.position);
-			tcb->size = screenScaler.Scale(effect.size);
-			tcb->screenSize = { static_cast<float>(Graphics::Instance().GetScreenWidth()), static_cast<float>(Graphics::Instance().GetScreenHeight()) };
-			dc->Unmap(burstTransformBuffer.Get(), 0);
+				// バーストエフェクトの中心位置をスクリーン座標に変換
+				auto* tcb = reinterpret_cast<BurstTransformBuffer*>(mapped.pData);
+				tcb->center = screenScaler.Scale(effect.position);
+				tcb->size = screenScaler.Scale(effect.size);
+				tcb->screenSize = { static_cast<float>(Graphics::Instance().GetScreenWidth()), static_cast<float>(Graphics::Instance().GetScreenHeight()) };
+				dc->Unmap(burstTransformBuffer.Get(), 0);
 
-			dc->Map(burstColorBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
-			auto* ccb = reinterpret_cast<BurstBuffer*>(mapped.pData);
-			ccb->time = effect.time;
-			ccb->aspectRatio = 1.0f; // アスペクト比を1.0に設定
-			ccb->progress = effect.alpha;
-			dc->Unmap(burstColorBuffer.Get(), 0);
+				dc->Map(burstColorBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+				auto* ccb = reinterpret_cast<BurstBuffer*>(mapped.pData);
+				ccb->time = effect.time;
+				ccb->aspectRatio = 1.0f; // アスペクト比を1.0に設定
+				ccb->progress = effect.alpha;
+				dc->Unmap(burstColorBuffer.Get(), 0);
 
 
 
-			dc->Draw(4, 0); // 頂点バッファなしで4頂点描画（トライアングルストリップ）
+				dc->Draw(4, 0); // 頂点バッファなしで4頂点描画（トライアングルストリップ）
 
-			
+				
+			}
 		}
+
+		dc->OMSetBlendState(renderState->GetBlendState(BlendState::Transparency), nullptr, 0xFFFFFFFF);
+		dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+		dc->VSSetShader(vertex_shader.Get(), nullptr, 0);
+		dc->PSSetShader(pixel_shader.Get(), nullptr, 0);
+		dc->IASetInputLayout(input_layout.Get());
+		dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	}
 
-	dc->OMSetBlendState(renderState->GetBlendState(BlendState::Transparency), nullptr, 0xFFFFFFFF);
-	dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-	dc->VSSetShader(vertex_shader.Get(), nullptr, 0);
-	dc->PSSetShader(pixel_shader.Get(), nullptr, 0);
-	dc->IASetInputLayout(input_layout.Get());
-	dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	}
-
-
-	if(VSSpriteData && VSSprite)
+	if(VSSpriteData && VSSprite && currentState != SequenceState::ShowBatterParam)
 	{
 		DirectX::XMFLOAT2 scaledVSPos = screenScaler.Scale(VSPosition);
 		DirectX::XMFLOAT2 scaledVSSize = screenScaler.Scale(VSSize);
@@ -569,7 +582,11 @@ void batterSelectScene::render(float elapsedTime)
 	}
 
 	//ピッチャーの利き手が右投げならimage3か4、左投げならimage1か2を描画する
-	if (randomPitcherImageIndex >= 0 && randomPitcherImageIndex < PITCHER_IMAGE_COUNT && pitcherImageSprites[randomPitcherImageIndex] && pitcherImageSpriteDataArray[randomPitcherImageIndex])
+	if (randomPitcherImageIndex >= 0 &&
+		randomPitcherImageIndex < PITCHER_IMAGE_COUNT && 
+		pitcherImageSprites[randomPitcherImageIndex] && 
+		pitcherImageSpriteDataArray[randomPitcherImageIndex] && 
+		currentState != SequenceState::ShowBatterParam)
 	{
 		DirectX::XMFLOAT2 scaledPitcherPos = screenScaler.Scale(pitcherImageSpriteDataArray[randomPitcherImageIndex]->position);
 		DirectX::XMFLOAT2 scaledPitcherSize = screenScaler.Scale(pitcherImageSpriteDataArray[randomPitcherImageIndex]->size);
@@ -582,7 +599,7 @@ void batterSelectScene::render(float elapsedTime)
 
 	
 	//選択されたピッチャーの名前タグを描画
-	if(selectedPitcherIndex < PITCHER_COUNT && pitcherNameSprite[selectedPitcherIndex] && pitcherNameSpriteData[selectedPitcherIndex])
+	if(selectedPitcherIndex < PITCHER_COUNT && pitcherNameSprite[selectedPitcherIndex] && pitcherNameSpriteData[selectedPitcherIndex] && currentState != SequenceState::ShowBatterParam)
 	{
 		DirectX::XMFLOAT2 scaledPitcherNamePos = screenScaler.Scale(pitcherNamePosition);
 		DirectX::XMFLOAT2 scaledPitcherNameSize = screenScaler.Scale(pitcherNameSize);
@@ -596,27 +613,28 @@ void batterSelectScene::render(float elapsedTime)
 	buttonManager.Render(returnAlpha, ButtonManager::ButtonType::Start);
 	buttonManager.Render(returnAlpha, ButtonManager::ButtonType::Reroll);
 	buttonManager.Render(returnAlpha, ButtonManager::ButtonType::ShowPitchParam);
-	buttonManager.Render(returnAlpha, ButtonManager::ButtonType::ShowBatterParam);
-
+	
 	if (fontRenderer.IsValid())
 	{
-		for (int i = 0; i < fontCount; ++i)
-		{
-			DirectX::XMFLOAT2 scaledFontPos = screenScaler.Scale(fontPosition[i]);
-			const float scaledFontSize = fontSize * screenScaler.GetUniformScale(); // フォントサイズもスケーリング
+		
+		DirectX::XMFLOAT2 scaledFontPos = screenScaler.Scale(fontPosition);
+		const float scaledFontSize = fontSize * screenScaler.GetUniformScale(); // フォントサイズもスケーリング
 
-			float textWidth, textHeight;
+		float textWidth, textHeight;
 
-			fontRenderer.MeasureText(u8"詳細確認", scaledFontSize, textWidth, textHeight);
+		fontRenderer.MeasureText(u8"詳細確認", scaledFontSize, textWidth, textHeight);
 
-			float drawX = scaledFontPos.x - textWidth / 2.0f; // 中央揃えのためにX座標を調整
-			float drawY = scaledFontPos.y - textHeight / 2.0f; // 中央揃えのためにY座標を調整
+		float drawX = scaledFontPos.x - textWidth / 2.0f; // 中央揃えのためにX座標を調整
+		float drawY = scaledFontPos.y - textHeight / 2.0f; // 中央揃えのためにY座標を調整
 
-			fontRenderer.DrawTextW(dc,
-				u8"詳細確認",
-				drawX, drawY, scaledFontSize,
-				fontColor.x, fontColor.y, fontColor.z, fontColor.w * returnAlpha);
-		}
+		
+		
+		fontRenderer.DrawTextW(dc,
+			u8"詳細確認",
+			drawX, drawY, scaledFontSize,
+			fontColor.x, fontColor.y, fontColor.z, fontColor.w * returnAlpha);
+			
+		
 	}
 
 	dc->VSSetShader(vertex_shader.Get(), nullptr, 0);
@@ -818,11 +836,9 @@ void batterSelectScene::DrawGUI()
 			ImGui::DragFloat2("pitcherInfo Position", &pitcherSpriteDataArray[selectedPitcherIndex]->position.x, 1.0f);
 			ImGui::DragFloat2("pitcherInfo Size", &pitcherSpriteDataArray[selectedPitcherIndex]->size.x, 1.0f);
 
-			for(int i =0; i < fontCount; ++i)
-			{
-				std::string label = "font Position " + std::to_string(i);
-				ImGui::DragFloat2(label.c_str(), &fontPosition[i].x, 1.0f);
-			}
+			
+			ImGui::DragFloat2("font Position", &fontPosition.x, 1.0f);
+			
 			ImGui::DragFloat("font Size", &fontSize, 1.0f, 1.0f, 100.0f);
 			ImGui::ColorEdit4("font Color", &fontColor.x);
 		}

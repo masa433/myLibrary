@@ -7,7 +7,7 @@
 #include "..\Sources\Audio\AudioSource.h"
 #include "..\Sources\Audio\Audio.h"
 
-#define ABILITY_COUNT 24
+#define ABILITY_COUNT 23
 #define BATTER_COUNT 24
 
 using json = nlohmann::json;
@@ -45,7 +45,6 @@ public:
 		Excavation,//発掘
 		WindBlessing,//風の加護
 		Sale,//割引セール
-		SelectEye,//選球眼
 		IndomitableSpirit,//不屈の精神
 		Count
 	};
@@ -320,12 +319,6 @@ public:
 	bool HasIndomitableSpirit() const
 	{
 		return abilities[static_cast<int>(AbilityID::IndomitableSpirit)].isActiveThisRound;
-	}
-
-	//選球眼を所持しているかどうか
-	bool HasSelectEye() const
-	{
-		return abilities[static_cast<int>(AbilityID::SelectEye)].isOwned;
 	}
 
 	//アニメーション用関数

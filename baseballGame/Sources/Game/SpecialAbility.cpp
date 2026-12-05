@@ -476,14 +476,6 @@ void SpecialAbility::BuildAbility()
 	a[(int)AbilityID::Sale].condition = [this]() { return GetCurrentRound() <= 3; }; // 3ラウンド目まで発動
 	a[(int)AbilityID::Sale].type = AbilityType::Passive;
 
-	//選球眼
-	a[(int)AbilityID::SelectEye].name = u8"選球眼";
-	a[(int)AbilityID::SelectEye].texturePath = L".\\resources\\textures\\specialAbilityList\\eyeForPitches.png";
-	a[(int)AbilityID::SelectEye].descriptionPath = L".\\resources\\textures\\abilityDescription\\eyeForPitches.png";
-	a[(int)AbilityID::SelectEye].activationRate = 100.0f;
-	a[(int)AbilityID::SelectEye].condition = [this]() { return true; }; // 常に発動可能
-	a[(int)AbilityID::SelectEye].type = AbilityType::Passive;
-
 	//不屈の精神
 	a[(int)AbilityID::IndomitableSpirit].name = u8"不屈の精神";
 	a[(int)AbilityID::IndomitableSpirit].texturePath = L".\\resources\\textures\\specialAbilityList\\indomitableSpirit.png";
