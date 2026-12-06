@@ -32,6 +32,7 @@ enum class BlendState
 	Additive,
 	Subtraction,
 	Multiply,
+	PremultipliedAlpha,// 乗算済みアルファ
 
 	EnumCount
 };

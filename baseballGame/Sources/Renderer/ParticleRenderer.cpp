@@ -64,7 +64,7 @@ void ParticleRenderer::Update(float elapsed_time, bool isHomeRun)
     {
 
         //1本当たりの毎秒のパーティクル数を設定
-        const float rate = 1000.0f; // 1秒あたりのパーティクル数
+        const float rate = 2000.0f; // 1秒あたりのパーティクル数
 
         for (const auto& pos : particle_positions)
         {
@@ -74,16 +74,16 @@ void ParticleRenderer::Update(float elapsed_time, bool isHomeRun)
 
                 DirectX::XMFLOAT3 v = { 0,0,0 };//速度を初期化
                 v.x = (rand() % 10001 - 5000) * 0.0003f;
-                v.y = (rand() % 10001) * 0.0004f + 4.0f;//4.0～8.0の間でランダムに変化させる
+				v.y = (rand() % 10001) * 0.0002f + 4.0f;//4.0～6.0の間でランダムに変化させる
                 v.z = (rand() % 10001 - 5000) * 0.0003f;
                 float t = (rand() % 10001) * 0.0001f * elapsed_time;//時間をランダムに変化させる
                 DirectX::XMFLOAT3 p;
                 p = { pos.x + v.x * t,pos.y + v.y * t,pos.z + v.z * t };//位置を時間に応じて変化させる
 
                 DirectX::XMFLOAT3 f = { 0,-1.2f,0 };//重力を設定
-                DirectX::XMFLOAT2 s = { 0.5f,0.5f };//サイズを設定
+                DirectX::XMFLOAT2 s = { 0.2f,0.2f };//サイズを設定
 
-                float lifetime = 1.0f + (rand() % 10001) * 0.0001f * 0.5f; // ランダムな寿命を設定(1.0秒～1.5秒)
+                float lifetime = 0.5f + (rand() % 10001) * 0.0001f * 0.5f; // ランダムな寿命を設定(0.5秒～1.0秒)
 
                 //パーティクルの色(黄色っぽいオレンジ)
                 float r = 1.0f;
@@ -142,7 +142,7 @@ void ParticleRenderer::Update(float elapsed_time, bool isHomeRun)
                 {
                     const auto& pos = fireworks_positions[fireworksCount % fireworks_positions.size()];
 
-                    int count = 500; // パーティクルの数を固定で500に設定
+                    int count = 1500; // パーティクルの数を固定で1500に設定
                     for (int i = 0; i < count; i++)
                     {
                         //ランダムな方向を生成するために球面座標系を使用
@@ -159,9 +159,9 @@ void ParticleRenderer::Update(float elapsed_time, bool isHomeRun)
                         float t = (rand() % 10001) * 0.0001f * elapsed_time;//時間をランダムに変化させる
                         DirectX::XMFLOAT3 p;
                         p = { pos.x + v.x * t,pos.y + v.y * t,pos.z + v.z * t };//位置を時間に応じて変化させる
-                        DirectX::XMFLOAT3 f = { 0,-1.2f,0 };//重力を設定
-                        DirectX::XMFLOAT2 s = { 0.1f,0.1f };//サイズを設定
-                        float lifetime = (rand() % 10001) * 0.0001f + 1.0f; // ランダムな寿命を設定(1.0秒～2.0秒)
+                        DirectX::XMFLOAT3 f = { 0,-0.5f,0 };//重力を設定
+                        DirectX::XMFLOAT2 s = { 0.05f,0.05f };//サイズを設定
+                        float lifetime = (rand() % 10001) * 0.0001f + 1.0f; // ランダムな寿命を設定(0.5秒～1.0秒)
                         //パーティクルの色(赤っぽいオレンジ)
                         float r = 1.0f;
                         float g = (rand() % 10001) * 0.0001f * 0.5f; // 緑の成分をランダムに変化させる(0～0.5)
@@ -170,18 +170,20 @@ void ParticleRenderer::Update(float elapsed_time, bool isHomeRun)
                         //パーティクルを1発ずつ生成する
                         particles->Set(2, lifetime, p, v, f, s, false, 24.0f, r, g, b);
 
-                        if (fireworksCount >= maxFireworksCount)
-                        {
-                            fireworksCount = 0;//花火の最大数に達したら最初の花火に戻す
-                            loopCount++;//ループ回数を増やす
-                        }
-                        if (loopCount >= maxLoopCount)//ループ回数が最大数に達したら花火を終了する
-                        {
-                            isFireworksActive = false;
-                            fireworksTimer = 0.0f;
-                            loopCount = 0;
-                        }
+                        
 
+                    }
+
+                    if (fireworksCount >= maxFireworksCount)
+                    {
+                        fireworksCount = 0;//花火の最大数に達したら最初の花火に戻す
+                        loopCount++;//ループ回数を増やす
+                    }
+                    if (loopCount >= maxLoopCount)//ループ回数が最大数に達したら花火を終了する
+                    {
+                        isFireworksActive = false;
+                        fireworksTimer = 0.0f;
+                        loopCount = 0;
                     }
                 }
             }
@@ -206,7 +208,7 @@ void ParticleRenderer::Render(ID3D11DeviceContext* immediate_context)
     if (!dc || !renderState) return;
 
     // パーティクル(加算合成・深度テストのみ・カリングなし)
-    dc->OMSetBlendState(renderState->GetBlendState(BlendState::Additive), nullptr, 0xFFFFFFFF);
+    dc->OMSetBlendState(renderState->GetBlendState(BlendState::PremultipliedAlpha), nullptr, 0xFFFFFFFF);
     dc->OMSetDepthStencilState(renderState->GetDepthStencilState(DepthState::TestOnly), 0);
     dc->RSSetState(renderState->GetRasterizerState(RasterizerState::SolidCullNone));
     particles->Render(dc);
