@@ -50,7 +50,10 @@ public:
 		DirectX::XMMATRIX worldMatrix = scaleMatrix * rotationMatrix * translationMatrix;
 		DirectX::XMFLOAT4X4 worldTransform;
 		DirectX::XMStoreFloat4x4(&worldTransform, worldMatrix);
+		animated_nodes[static_cast<int>(currentModelType)] = audienceModel[static_cast<int>(currentModelType)]->nodes;
 		audienceTransforms[static_cast<int>(currentModelType)].push_back(worldTransform);
+		animation_times[static_cast<int>(currentModelType)].push_back(0.0f);
+		current_animation_indices[static_cast<int>(currentModelType)].push_back(0);
 	}
 
 	//モデルのy軸の回転をボールの位置によって更新する
@@ -109,7 +112,7 @@ private:
 
 private:
 	std::unique_ptr<gltf_model> audienceModel[static_cast<int>(AudienceModelType::Count)];
-	std::vector<gltf_model::node> animated_nodes;
+	std::vector<gltf_model::node> animated_nodes[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT4X4> audienceTransforms[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT3> audiencePositions[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT3> audienceScales[static_cast<int>(AudienceModelType::Count)];
@@ -119,8 +122,8 @@ private:
 
 	bool initialized = false;
 	// アニメーション関連
-	float animation_time = 0.0f;
-	int current_animation_index = 0;
+	std::vector<float> animation_times[static_cast<int>(AudienceModelType::Count)];
+	std::vector<int> current_animation_indices[static_cast<int>(AudienceModelType::Count)];
 
 	float jumpTimer = 0.0f;
 	float junpDuration = 0.3f;
@@ -133,6 +136,7 @@ private:
 	bool isShowAudience = true; //観客を表示するかどうかのフラグ
 
 	std::vector<float> audienceJumpDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとの遅延時間
+	std::vector<float> audienceAnimationDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとのアニメーション遅延時間
 
 	//ファイル名を取得
 	std::string GetModelFileName(AudienceModelType modelType)
@@ -176,6 +180,20 @@ private:
 
 			}
 		}	
+	}
+
+	//アニメーション開始の遅延時間
+	void SetAudienceAnimationDelays()
+	{
+		for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
+		{
+			audienceAnimationDelays[i].clear();
+			for (size_t j = 0; j < audiencePositions[i].size(); ++j)
+			{
+				float delay = static_cast<float>(rand()) / RAND_MAX * 2.0f; // 0.0fから2.0fの範囲でランダムな遅延時間を生成
+				audienceAnimationDelays[i].push_back(delay);
+			}
+		}
 	}
 
 };

@@ -24,10 +24,10 @@ void Audience::Initialize()
 		if(audienceModel[i])
 		{
 			audienceModel[i]->build_static_batches(device);
-			animated_nodes = audienceModel[i]->nodes; // 初期状態のノードをコピー
+			animated_nodes[i] = audienceModel[i]->nodes; // 初期状態のノードをコピー
 		}
 	}
-	
+
 	initialized = true;
 	
 	currentModelType = AudienceModelType::MaleUniform;
@@ -45,8 +45,9 @@ void Audience::Uninitialize()
 	for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
 	{
 		audienceModel[i].reset();
+		animated_nodes[i].clear();
 	}
-	animated_nodes.clear();
+	
 	initialized = false;
 }
 
@@ -59,7 +60,7 @@ void Audience::Update(float elapsedTime)
 	// アニメーションの更新
 	UpdateTransform();
 
-	//UpdateAnimation(elapsedTime);
+	UpdateAnimation(elapsedTime);
 
 	//レイキャストで置いた観客はCTRL+Zで元に戻す
 	if(GetAsyncKeyState(VK_CONTROL) & 0x8000 && GetAsyncKeyState('Z') & 0x8000)
@@ -219,35 +220,39 @@ void Audience::UpdateAnimation(float elapsedTime)
 {
 	if (!initialized) return;
 
+	//アニメーションがない場合は処理を終了
+	if(animated_nodes[static_cast<int>(currentModelType)].empty() && 
+		audienceModel[static_cast<int>(currentModelType)]->animations.empty())
+	{
+		return;
+	}
+
 	// アニメーションの更新
 	for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
 	{
-		if (!audienceModel[i]->animations.empty())
+		for (size_t j = 0; j < audiencePositions[i].size(); ++j)
 		{
-			//カメラとの距離を取得
-			Camera& camera = Camera::Instance();
-			const DirectX::XMFLOAT3 cameraEye = camera.GetEye();
-
-			DirectX::XMFLOAT3 audiencePosition = GetPosition();
-
-			//距離に応じてアニメーションするかしないかを決める
-			DirectX::XMFLOAT3 diff;
-			diff.x = audiencePosition.x - cameraEye.x;
-			diff.y = audiencePosition.y - cameraEye.y;
-			diff.z = audiencePosition.z - cameraEye.z;
-
-			float distance = sqrtf(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
-
-			if (distance < 50.0f) // 距離が50.0f未満の場合のみアニメーションを更新
+			
+			if (!audienceModel[i]->animations.empty())
 			{
-
-				animation_time += elapsedTime;
-				audienceModel[i]->animate(current_animation_index, animation_time, animated_nodes);
-
-				if (animation_time > audienceModel[i]->animations[current_animation_index].duration)
+				animation_times[i][j] += elapsedTime; // 経過時間を加算
+				if (current_animation_indices[i][j] >= audienceModel[i]->animations.size())
 				{
-					animation_time = 0.0f; // アニメーションの時間をリセット
+					continue;// アニメーションのインデックスが範囲外の場合は処理を終了
 				}
+
+				float duration = audienceModel[i]->animations[current_animation_indices[i][j]].duration;
+				float animationDelayTime = audienceAnimationDelays[i][j]; // 各観客のアニメーション遅延時間を取得
+
+				float animationTime = fmodf(animation_times[i][j] + animationDelayTime, duration);
+
+				audienceModel[i]->animate(current_animation_indices[i][j], animationTime, animated_nodes[i]);
+
+				if (animation_times[i][j] >= duration)
+				{
+					animation_times[i][j] = 0.0f; // アニメーションの時間をリセット
+				}
+
 			}
 		}
 	}
@@ -295,7 +300,15 @@ void Audience::Render(FrustumCulling* frustumCulling)
 		{
 			if(isInstansing)
 			{
-				audienceModel[i]->render_batched_instanced(context, audienceTransform);
+				if(!audienceModel[i]->animations.empty())
+				{
+					audienceModel[i]->render_skinned_instanced(context, audienceTransform, animated_nodes[i]);
+				}
+				/*else
+				{
+					audienceModel[i]->render_batched_instanced(context, audienceTransform);
+				}*/
+
 			}
 			else
 			{
@@ -441,7 +454,15 @@ void Audience::LoadFromJson(const json& j)
 		}
 		
 		SetAudienceJumpDelays();
+
+		//アニメーション情報を入れる
+		for (size_t j = 0; j < audiencePositions[i].size(); ++j)
+		{
+			current_animation_indices[i].push_back(0); // デフォルトのアニメーションインデックスを設定
+			animation_times[i].push_back(0.0f); // アニメーション時間を初期化
+		}
 		
+		SetAudienceAnimationDelays();
 	}
 	
 }
