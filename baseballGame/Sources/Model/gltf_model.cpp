@@ -53,21 +53,38 @@ gltf_model::gltf_model(ID3D11Device* device, const std::string& filename) : file
 	fetch_nodes(gltf_model);
 	fetch_meshes(device, gltf_model);
 
-	// UNIT.35
 	fetch_materials(device, gltf_model);
-	// UNIT.36
+	
 	fetch_textures(device, gltf_model);
-	//UNIT.37
+	
 	fetch_animations(gltf_model);
 
-	// UNIT.34
+	//各モデルのジョイント情報を取得してフォーマットを決める
+	for(const auto& mesh : gltf_model.meshes)
+	{
+		//JOINTS_0が存在するかどうかを確認する
+		for(const auto& primitive : mesh.primitives)
+		{
+			auto it = primitive.attributes.find("JOINTS_0");//JOINTS_0が存在する場合はスキニングを行う
+
+			//ジョイントのフォーマットを決める
+			if(it != primitive.attributes.end())
+			{
+				use_16bit_index_buffer = gltf_model.accessors[it->second].componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT ? true : false;
+				break;
+			}
+		}
+	}
+
+	joint_format = use_16bit_index_buffer ? DXGI_FORMAT_R16G16B16A16_UINT : DXGI_FORMAT_R8G8B8A8_UINT;
+	
 	D3D11_INPUT_ELEMENT_DESC input_element_desc[]
 	{
 		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
 		{ "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 1, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TANGENT", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 2, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 3, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
-		{ "JOINTS", 0, DXGI_FORMAT_R8G8B8A8_UINT, 4, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "JOINTS", 0, joint_format, 4, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },//通常描画のジョイントは16bit
 		{ "WEIGHTS", 0,DXGI_FORMAT_R32G32B32A32_FLOAT, 5, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 	};
 	HRESULT hr = create_vs_from_cso(device, ".\\resources\\shader\\gltf_model_vs.cso", vertex_shader.ReleaseAndGetAddressOf(), input_layout.ReleaseAndGetAddressOf(), input_element_desc, _countof(input_element_desc));
@@ -81,7 +98,7 @@ gltf_model::gltf_model(ID3D11Device* device, const std::string& filename) : file
 		{ "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 1, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TANGENT", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 2, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 3, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
-		{ "JOINTS", 0, DXGI_FORMAT_R8G8B8A8_UINT, 4, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "JOINTS", 0, joint_format, 4, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },//インスタンシング用のジョイントは8bit
 		{ "WEIGHTS", 0,DXGI_FORMAT_R32G32B32A32_FLOAT, 5, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 
 		//インスタンシング用
@@ -442,6 +459,8 @@ void gltf_model::render(ID3D11DeviceContext* immediate_context, const DirectX::X
 
 		if (node.skin > -1) 
 		{
+			const DirectX::XMMATRIX inverse_global_transform{ XMMatrixInverse(nullptr, XMLoadFloat4x4(&node.global_transform)) };
+
 			const skin& skin{ skins.at(node.skin) };
 			primitive_joint_constants primitive_joint_data{};
 			for (size_t joint_index = 0; joint_index < skin.joints.size(); ++joint_index)
@@ -449,7 +468,7 @@ void gltf_model::render(ID3D11DeviceContext* immediate_context, const DirectX::X
 				XMStoreFloat4x4(&primitive_joint_data.matrices[joint_index],
 					XMLoadFloat4x4(&skin.inverse_bind_matrices.at(joint_index)) *
 					XMLoadFloat4x4(&nodes.at(skin.joints.at(joint_index)).global_transform) *
-					XMMatrixInverse(NULL, XMLoadFloat4x4(&node.global_transform))
+					inverse_global_transform
 				);
 			}
 			immediate_context->UpdateSubresource(primitive_joint_cbuffer.Get(), 0, 0, &primitive_joint_data, 0, 0);
@@ -1070,6 +1089,8 @@ void gltf_model::render_batched(ID3D11DeviceContext* immediate_context,
 
         if (nd.skin > -1)
         {
+			const DirectX::XMMATRIX inverse_global = XMMatrixInverse(nullptr, XMLoadFloat4x4(&nd.global_transform));
+
             // ボーン行列を更新
             const skin& sk{ skins.at(nd.skin) };
             primitive_joint_constants joint_data{};
@@ -1078,7 +1099,7 @@ void gltf_model::render_batched(ID3D11DeviceContext* immediate_context,
                 XMStoreFloat4x4(&joint_data.matrices[ji],
                     XMLoadFloat4x4(&sk.inverse_bind_matrices.at(ji)) *
                     XMLoadFloat4x4(&nodes.at(sk.joints.at(ji)).global_transform) *
-                    XMMatrixInverse(nullptr, XMLoadFloat4x4(&nd.global_transform)));
+                    inverse_global);
             }
             immediate_context->UpdateSubresource(
                 primitive_joint_cbuffer.Get(), 0, 0, &joint_data, 0, 0);
@@ -1530,6 +1551,8 @@ void gltf_model::render_skinned_instanced(
 
 	   if (nd.skin > -1)
 	   {
+		   const DirectX::XMMATRIX inverse_global = XMMatrixInverse(nullptr, XMLoadFloat4x4(&nd.global_transform));
+
 		   // ボーン行列を更新
 		   const skin& sk{ skins.at(nd.skin) };
 		   primitive_joint_constants joint_data{};
@@ -1538,7 +1561,7 @@ void gltf_model::render_skinned_instanced(
 			   XMStoreFloat4x4(&joint_data.matrices[ji],
 				   XMLoadFloat4x4(&sk.inverse_bind_matrices.at(ji)) *
 				   XMLoadFloat4x4(&nodes.at(sk.joints.at(ji)).global_transform) *
-				   XMMatrixInverse(nullptr, XMLoadFloat4x4(&nd.global_transform)));
+				   inverse_global);
 		   }
 		   immediate_context->UpdateSubresource(
 			   primitive_joint_cbuffer.Get(), 0, 0, &joint_data, 0, 0);

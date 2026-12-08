@@ -13,8 +13,8 @@ void Audience::Initialize()
 	audienceModel[static_cast<int>(AudienceModelType::FemaleUniform)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::FemaleUniform));
 	audienceModel[static_cast<int>(AudienceModelType::MaleTShirt)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::MaleTShirt));
 	audienceModel[static_cast<int>(AudienceModelType::FemaleTShirt)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::FemaleTShirt));
-	audienceModel[static_cast<int>(AudienceModelType::MaleFlag)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::MaleFlag));
-	audienceModel[static_cast<int>(AudienceModelType::FemaleFlag)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::FemaleFlag));
+	audienceModel[static_cast<int>(AudienceModelType::MaleBat)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::MaleBat));
+	audienceModel[static_cast<int>(AudienceModelType::FemaleBat)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::FemaleBat));
 	audienceModel[static_cast<int>(AudienceModelType::MaleParker)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::MaleParker));
 	audienceModel[static_cast<int>(AudienceModelType::Suits)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::Suits));
 	audienceModel[static_cast<int>(AudienceModelType::Elderly)] = std::make_unique<gltf_model>(device,GetModelFileName(AudienceModelType::Elderly));
@@ -304,10 +304,10 @@ void Audience::Render(FrustumCulling* frustumCulling)
 				{
 					audienceModel[i]->render_skinned_instanced(context, audienceTransform, animated_nodes[i]);
 				}
-				/*else
+				else
 				{
 					audienceModel[i]->render_batched_instanced(context, audienceTransform);
-				}*/
+				}
 
 			}
 			else

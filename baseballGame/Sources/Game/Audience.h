@@ -99,8 +99,8 @@ private:
 		FemaleUniform,
 		MaleTShirt,
 		FemaleTShirt,
-		MaleFlag,
-		FemaleFlag,
+		MaleBat,
+		FemaleBat,
 		MaleParker,
 		Suits,
 		Elderly,
@@ -151,10 +151,10 @@ private:
 			return ".\\resources\\audience\\maleTShirt.glb";
 		case AudienceModelType::FemaleTShirt:
 			return ".\\resources\\audience\\femaleTShirt.glb";
-		case AudienceModelType::MaleFlag:
-			return ".\\resources\\audience\\maleFlag.glb";
-		case AudienceModelType::FemaleFlag:
-			return ".\\resources\\audience\\femaleFlag.glb";
+		case AudienceModelType::MaleBat:
+			return ".\\resources\\audience\\maleBat.glb";
+		case AudienceModelType::FemaleBat:
+			return ".\\resources\\audience\\femaleBat.glb";
 		case AudienceModelType::MaleParker:
 			return ".\\resources\\audience\\maleParker.glb";
 		case AudienceModelType::Suits:

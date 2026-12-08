@@ -289,6 +289,10 @@ private:
 	BoundingBox boundingBox;
 	BoundingSphere boundingSphere;
 
+	//8bitと16bitのインデックスバッファを切り替えるためのフラグ
+	bool use_16bit_index_buffer = false;
+	DXGI_FORMAT joint_format = DXGI_FORMAT_R16_UINT; // デフォルトは16bitインデックス
+
 public:
 	// インスタンスデータ用構造体
 	struct instance_data
