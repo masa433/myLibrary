@@ -527,7 +527,7 @@ void scene_game::update(float elapsed_time)
     // ステージの更新
     stage::Instance().update(elapsed_time);
 
-	Audience::Instance().Update(elapsed_time);
+	Audience::Instance().Update(elapsed_time,enableFrustumCulling ? &frustumCulling : nullptr);
 
 
 	DirectX::XMFLOAT3 hitPos;

@@ -70,6 +70,7 @@ gltf_model::gltf_model(ID3D11Device* device, const std::string& filename) : file
 			//ジョイントのフォーマットを決める
 			if(it != primitive.attributes.end())
 			{
+				//コンポーネントタイプがTINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORTの場合は16bitインデックスバッファを使用する
 				use_16bit_index_buffer = gltf_model.accessors[it->second].componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT ? true : false;
 				break;
 			}
@@ -111,7 +112,6 @@ gltf_model::gltf_model(ID3D11Device* device, const std::string& filename) : file
 	hr = create_vs_from_cso(device, ".\\resources\\shader\\gltf_model_vs_instanced.cso", instanced_vertex_shader.ReleaseAndGetAddressOf(), instanced_input_layout.ReleaseAndGetAddressOf(), instanced_input_element_desc, _countof(instanced_input_element_desc));
 	if (FAILED(hr) || !instanced_vertex_shader || !instanced_input_layout) return;
 
-	//UNIT.37
 	//ボーン行列の定数バッファを生成する
 	D3D11_BUFFER_DESC buffer_desc{};
 	buffer_desc.ByteWidth = sizeof(primitive_constants);
@@ -205,31 +205,30 @@ void gltf_model::cumulate_transforms(std::vector<node>&nodes)
 {
   using namespace DirectX;
 
-std::stack<XMFLOAT4X4> parent_global_transforms;
-	std::function<void(int)> traverse{ [&] (int node_index)->void
+	std::stack<XMFLOAT4X4> parent_global_transforms;
+	auto traverse = [&](auto& self, int node_index,CXMMATRIX parent_global_transform) -> void
+		{
+			node & node{nodes.at(node_index)};
+			XMMATRIX S{ XMMatrixScaling(node.scale.x, node.scale.y, node.scale.z) };
+			XMMATRIX R{ XMMatrixRotationQuaternion(
+			  XMVectorSet(node.rotation.x, node.rotation.y, node.rotation.z, node.rotation.w)) };
+			XMMATRIX T{ XMMatrixTranslation(node.translation.x, node.translation.y, node.translation.z) };
+			XMStoreFloat4x4(&node.global_transform, S * R * T * parent_global_transform);
+			for (int child_index : node.children)
+			{
+			  
+				self(self, child_index, XMLoadFloat4x4(&node.global_transform));//子ノードのグローバル変換行列を計算するために、親ノードのグローバル変換行列を渡す
+			
+
+			}
+	};
+
+	for (int node_index : scenes.at(0).nodes)
 	{
-	  node & node{nodes.at(node_index)};
-	  XMMATRIX S{ XMMatrixScaling(node.scale.x, node.scale.y, node.scale.z) };
-	  XMMATRIX R{ XMMatrixRotationQuaternion(
-	    XMVectorSet(node.rotation.x, node.rotation.y, node.rotation.z, node.rotation.w)) };
-	  XMMATRIX T{ XMMatrixTranslation(node.translation.x, node.translation.y, node.translation.z) };
-	  XMStoreFloat4x4(&node.global_transform, S * R * T * XMLoadFloat4x4(&parent_global_transforms.top()));
-	  for (int child_index : node.children)
-	  {
-	    parent_global_transforms.push(node.global_transform);
-	    traverse(child_index);
+	 
+	  traverse(traverse, node_index, XMMatrixIdentity());
 
-		  parent_global_transforms.pop();
-	  }
 	}
-
-    };
-  for (std::vector<int>::value_type node_index : scenes.at(0).nodes)
-  {
-    parent_global_transforms.push({ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
-    traverse(node_index);
-    parent_global_transforms.pop();
-  }
 }
 
 gltf_model::buffer_view gltf_model::make_buffer_view(const tinygltf::Accessor& accessor)
@@ -330,8 +329,9 @@ void gltf_model::fetch_meshes(ID3D11Device* device, const tinygltf::Model& gltf_
 
 			D3D11_BUFFER_DESC buffer_desc{};
 			buffer_desc.ByteWidth = static_cast<UINT>(primitive.index_buffer_view.size_in_bytes);
-			buffer_desc.Usage = D3D11_USAGE_DEFAULT;
+			buffer_desc.Usage = D3D11_USAGE_DYNAMIC;
 			buffer_desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+			buffer_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 			D3D11_SUBRESOURCE_DATA subresource_data{};
 			subresource_data.pSysMem = gltf_model.buffers.at(gltf_buffer_view.buffer).data.data()
 				+ gltf_buffer_view.byteOffset + gltf_accessor.byteOffset;
@@ -654,9 +654,10 @@ void gltf_model::fetch_materials(ID3D11Device* device, const tinygltf::Model& gl
 	D3D11_BUFFER_DESC buffer_desc{};
 	buffer_desc.ByteWidth = static_cast<UINT>(sizeof(material::cbuffer) * material_data.size());
 	buffer_desc.StructureByteStride = sizeof(material::cbuffer);
-	buffer_desc.Usage = D3D11_USAGE_DEFAULT;
+	buffer_desc.Usage = D3D11_USAGE_DYNAMIC;
 	buffer_desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 	buffer_desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+	buffer_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
 	// 初期データを指定
 	D3D11_SUBRESOURCE_DATA subresource_data{};
@@ -753,62 +754,66 @@ void gltf_model::fetch_animations(const tinygltf::Model& gltf_model)
 	{
 		animation& animation{ animations.emplace_back() };
 		animation.name = gltf_animation.name;
-		for (vector<AnimationSampler>::const_reference gltf_sampler : gltf_animation.samplers) 
+		//アニメーション情報を1回だけコピーする
+		if (gltf_animation.samplers.size() > 0 && gltf_animation.channels.size() > 0)
 		{
-			animation::sampler& sampler{ animation.samplers.emplace_back() };
-			sampler.input = gltf_sampler.input;
-			sampler.output = gltf_sampler.output;
-			sampler.interpolation = gltf_sampler.interpolation;
-
-			const Accessor& gltf_accessor{ gltf_model.accessors.at(gltf_sampler.input) };
-			const BufferView& gltf_buffer_view{ gltf_model.bufferViews.at(gltf_accessor.bufferView) };
-			pair<unordered_map<int, vector<float>>::iterator, bool>& timelines{
-				animation.timelines.emplace(gltf_sampler.input,gltf_accessor.count) };
-			if (timelines.second) 
+			for (vector<AnimationSampler>::const_reference gltf_sampler : gltf_animation.samplers)
 			{
-				memcpy(timelines.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
-				      gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(FLOAT));
-			}
-		}
+				animation::sampler& sampler{ animation.samplers.emplace_back() };
+				sampler.input = gltf_sampler.input;
+				sampler.output = gltf_sampler.output;
+				sampler.interpolation = gltf_sampler.interpolation;
 
-		for (vector<AnimationChannel>::const_reference gltf_channel : gltf_animation.channels) 
-		{
-			animation::channel& channel{ animation.channels.emplace_back() };
-			channel.sampler = gltf_channel.sampler;
-			channel.target_node = gltf_channel.target_node;
-			channel.target_path = gltf_channel.target_path;
-
-			const AnimationSampler& gltf_sampler{ gltf_animation.samplers.at(gltf_channel.sampler) };
-			const Accessor& gltf_accessor{ gltf_model.accessors.at(gltf_sampler.output) };
-			const BufferView& gltf_buffer_view{ gltf_model.bufferViews.at(gltf_accessor.bufferView) };
-			if (gltf_channel.target_path == "scale") 
-			{
-				pair<unordered_map<int, vector<XMFLOAT3>>::iterator, bool>& scales{
-				 animation.scales.emplace(gltf_sampler.output, gltf_accessor.count) };
-				if (scales.second)
+				const Accessor& gltf_accessor{ gltf_model.accessors.at(gltf_sampler.input) };
+				const BufferView& gltf_buffer_view{ gltf_model.bufferViews.at(gltf_accessor.bufferView) };
+				pair<unordered_map<int, vector<float>>::iterator, bool>& timelines{
+					animation.timelines.emplace(gltf_sampler.input,gltf_accessor.count) };
+				if (timelines.second)
 				{
-					memcpy(scales.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
-					      gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT3));
+					memcpy(timelines.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
+						gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(FLOAT));
 				}
 			}
-			else if (gltf_channel.target_path == "rotation")
+
+			for (vector<AnimationChannel>::const_reference gltf_channel : gltf_animation.channels)
 			{
-				pair<unordered_map<int, vector<XMFLOAT4>>::iterator, bool>& rotations{
-					 animation.rotations.emplace(gltf_sampler.output, gltf_accessor.count) };
-				if (rotations.second) 
+				animation::channel& channel{ animation.channels.emplace_back() };
+				channel.sampler = gltf_channel.sampler;
+				channel.target_node = gltf_channel.target_node;
+				channel.target_path = gltf_channel.target_path;
+
+				const AnimationSampler& gltf_sampler{ gltf_animation.samplers.at(gltf_channel.sampler) };
+				const Accessor& gltf_accessor{ gltf_model.accessors.at(gltf_sampler.output) };
+				const BufferView& gltf_buffer_view{ gltf_model.bufferViews.at(gltf_accessor.bufferView) };
+				if (gltf_channel.target_path == "scale")
 				{
-					memcpy(rotations.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
-					      gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT4));
+					pair<unordered_map<int, vector<XMFLOAT3>>::iterator, bool>& scales{
+					 animation.scales.emplace(gltf_sampler.output, gltf_accessor.count) };
+					if (scales.second)
+					{
+						memcpy(scales.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
+							gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT3));
+					}
 				}
-			}
-			else if (gltf_channel.target_path == "translation")
-			{
-				pair<unordered_map<int, vector<XMFLOAT3>>::iterator, bool>& translations{
-					 animation.translations.emplace(gltf_sampler.output, gltf_accessor.count) };
-				if (translations.second) 
+				else if (gltf_channel.target_path == "rotation")
 				{
-					memcpy(translations.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
-						gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT3));
+					pair<unordered_map<int, vector<XMFLOAT4>>::iterator, bool>& rotations{
+						 animation.rotations.emplace(gltf_sampler.output, gltf_accessor.count) };
+					if (rotations.second)
+					{
+						memcpy(rotations.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
+							gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT4));
+					}
+				}
+				else if (gltf_channel.target_path == "translation")
+				{
+					pair<unordered_map<int, vector<XMFLOAT3>>::iterator, bool>& translations{
+						 animation.translations.emplace(gltf_sampler.output, gltf_accessor.count) };
+					if (translations.second)
+					{
+						memcpy(translations.first->second.data(), gltf_model.buffers.at(gltf_buffer_view.buffer).data.data() +
+							gltf_buffer_view.byteOffset + gltf_accessor.byteOffset, gltf_accessor.count * sizeof(XMFLOAT3));
+					}
 				}
 			}
 		}
@@ -1056,8 +1061,9 @@ void gltf_model::build_static_batches(ID3D11Device* device)
 		// インデックスバッファ
 		D3D11_BUFFER_DESC ibd{};
 		ibd.ByteWidth = static_cast<UINT>(indices.size() * sizeof(uint32_t));
-		ibd.Usage = D3D11_USAGE_DEFAULT;
+		ibd.Usage = D3D11_USAGE_DYNAMIC;
 		ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+		ibd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 		D3D11_SUBRESOURCE_DATA isd{ indices.data() };
 		HRESULT hr = device->CreateBuffer(&ibd, &isd, bp.index_buffer.GetAddressOf());
 		_ASSERT_EXPR(SUCCEEDED(hr), hr_trace(hr));
@@ -1121,13 +1127,13 @@ void gltf_model::render_batched(ID3D11DeviceContext* immediate_context,
                         mat.data.occlusion_texture.index,
                     };
                     ID3D11ShaderResourceView* null_srv{};
-                    std::vector<ID3D11ShaderResourceView*> srvs(_countof(tex_indices));
-                    for (int i = 0; i < (int)srvs.size(); ++i)
+                    ID3D11ShaderResourceView* srvs[_countof(tex_indices)];
+                    for (int i = 0; i < _countof(srvs); ++i)
                         srvs[i] = tex_indices[i] > -1
                             ? texture_resource_views.at(
                                 textures.at(tex_indices[i]).source).Get()
                             : null_srv;
-                    immediate_context->PSSetShaderResources(1, (UINT)srvs.size(), srvs.data());
+                    immediate_context->PSSetShaderResources(1, (UINT)_countof(srvs), srvs);
 
                     // 定数バッファ
                     primitive_constants prim_data{};
@@ -1212,13 +1218,13 @@ void gltf_model::render_batched(ID3D11DeviceContext* immediate_context,
 						mat.data.occlusion_texture.index,
 					};
 					ID3D11ShaderResourceView* null_srv{};
-					std::vector<ID3D11ShaderResourceView*> srvs(_countof(tex_indices));
-					for (int i = 0; i < (int)srvs.size(); ++i)
+					ID3D11ShaderResourceView* srvs[_countof(tex_indices)];
+					for (int i = 0; i < (int)_countof(srvs); ++i)
 						srvs[i] = tex_indices[i] > -1
 							? texture_resource_views.at(
 								textures.at(tex_indices[i]).source).Get()
 							: null_srv;
-					immediate_context->PSSetShaderResources(1, (UINT)srvs.size(), srvs.data());
+					immediate_context->PSSetShaderResources(1, (UINT)_countof(srvs), srvs);
 
 					primitive_constants prim_data{};
 					prim_data.material = prim.material;
@@ -1287,12 +1293,12 @@ void gltf_model::render_batched(ID3D11DeviceContext* immediate_context,
             mat.data.occlusion_texture.index,
         };
         ID3D11ShaderResourceView* null_srv{};
-        std::vector<ID3D11ShaderResourceView*> srvs(_countof(tex_indices));
-        for (int i = 0; i < (int)srvs.size(); ++i)
+        ID3D11ShaderResourceView* srvs[_countof(tex_indices)];
+        for (int i = 0; i < (int)_countof(srvs); ++i)
             srvs[i] = tex_indices[i] > -1
                 ? texture_resource_views.at(textures.at(tex_indices[i]).source).Get()
                 : null_srv;
-        immediate_context->PSSetShaderResources(1, (UINT)srvs.size(), srvs.data());
+        immediate_context->PSSetShaderResources(1, (UINT)_countof(srvs), srvs);
 
         immediate_context->UpdateSubresource(primitive_cbuffer.Get(), 0, 0, &prim_data, 0, 0);
         immediate_context->VSSetConstantBuffers(0, 1, primitive_cbuffer.GetAddressOf());
@@ -1447,12 +1453,12 @@ void gltf_model::render_batched_instanced(
 			mat.data.occlusion_texture.index,
 		};
 		ID3D11ShaderResourceView* null_srv{};
-		std::vector<ID3D11ShaderResourceView*> srvs(_countof(tex_indices));
-		for (int i = 0; i < (int)srvs.size(); ++i)
+		ID3D11ShaderResourceView* srvs[_countof(tex_indices)];
+		for (int i = 0; i < _countof(srvs); ++i)
 			srvs[i] = tex_indices[i] > -1
 			? texture_resource_views.at(textures.at(tex_indices[i]).source).Get()
 			: null_srv;
-		immediate_context->PSSetShaderResources(1, (UINT)srvs.size(), srvs.data());
+		immediate_context->PSSetShaderResources(1, (UINT)_countof(srvs), srvs);
 
 		
 		if (primitive_cbuffer)
@@ -1556,12 +1562,17 @@ void gltf_model::render_skinned_instanced(
 		   // ボーン行列を更新
 		   const skin& sk{ skins.at(nd.skin) };
 		   primitive_joint_constants joint_data{};
-		   for (size_t ji = 0; ji < sk.joints.size(); ++ji)
+
+		   //同一ポーズや同一アニメーションのインスタンスが複数ある場合、ボーン行列は共通なので、ここで1回だけ計算すればよい
+		   if (joint_data.matrices[0]._11 == 0) //初期化されていない場合のみ計算
 		   {
-			   XMStoreFloat4x4(&joint_data.matrices[ji],
-				   XMLoadFloat4x4(&sk.inverse_bind_matrices.at(ji)) *
-				   XMLoadFloat4x4(&nodes.at(sk.joints.at(ji)).global_transform) *
-				   inverse_global);
+			   for (size_t ji = 0; ji < sk.joints.size(); ++ji)
+			   {
+				   XMStoreFloat4x4(&joint_data.matrices[ji],
+					   XMLoadFloat4x4(&sk.inverse_bind_matrices.at(ji)) *
+					   XMLoadFloat4x4(&nodes.at(sk.joints.at(ji)).global_transform) *
+					   inverse_global);
+			   }
 		   }
 		   immediate_context->UpdateSubresource(
 			   primitive_joint_cbuffer.Get(), 0, 0, &joint_data, 0, 0);
@@ -1583,13 +1594,13 @@ void gltf_model::render_skinned_instanced(
 					   mat.data.occlusion_texture.index,
 				   };
 				   ID3D11ShaderResourceView* null_srv{};
-				   std::vector<ID3D11ShaderResourceView*> srvs(_countof(tex_indices));
-				   for (int i = 0; i < (int)srvs.size(); ++i)
+				   ID3D11ShaderResourceView* srvs[_countof(tex_indices)];
+				   for (int i = 0; i < (int)_countof(srvs); ++i)
 					   srvs[i] = tex_indices[i] > -1
 						   ? texture_resource_views.at(
 							   textures.at(tex_indices[i]).source).Get()
 						   : null_srv;
-				   immediate_context->PSSetShaderResources(1, (UINT)srvs.size(), srvs.data());
+				   immediate_context->PSSetShaderResources(1, (UINT)_countof(srvs), srvs);
 
 				   // 定数バッファ
 				   primitive_constants prim_data{};

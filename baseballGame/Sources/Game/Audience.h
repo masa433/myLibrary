@@ -20,10 +20,10 @@ public:
 	~Audience() = default;
 	void Initialize();
 	void Uninitialize();
-	void Update(float elapsedTime);
+	void Update(float elapsedTime, FrustumCulling* frustumCulling);
 	void Render(FrustumCulling* frustumCulling);
 	void DrawGUI();
-	void UpdateAnimation(float elapsedTime);
+	void UpdateAnimation(float elapsedTime, FrustumCulling* frustumCulling);
 
 	void SaveToJson(json& j);
 	void LoadFromJson(const json& j);
@@ -41,19 +41,25 @@ public:
 	//モデルの情報を格納
 	void AddAudience(const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT3& scale, const DirectX::XMFLOAT3& rotation)
 	{
-		audiencePositions[static_cast<int>(currentModelType)].push_back(position);
-		audienceScales[static_cast<int>(currentModelType)].push_back(scale);
-		audienceRotations[static_cast<int>(currentModelType)].push_back(rotation);
+		int modelIndex = static_cast<int>(currentModelType);
+
+		audiencePositions[modelIndex].push_back(position);
+		audienceScales[modelIndex].push_back(scale);
+		audienceRotations[modelIndex].push_back(rotation);
 		DirectX::XMMATRIX scaleMatrix = DirectX::XMMatrixScaling(scale.x, scale.y, scale.z);
 		DirectX::XMMATRIX rotationMatrix = DirectX::XMMatrixRotationRollPitchYaw(rotation.x, rotation.y, rotation.z);
 		DirectX::XMMATRIX translationMatrix = DirectX::XMMatrixTranslation(position.x, position.y, position.z);
 		DirectX::XMMATRIX worldMatrix = scaleMatrix * rotationMatrix * translationMatrix;
 		DirectX::XMFLOAT4X4 worldTransform;
 		DirectX::XMStoreFloat4x4(&worldTransform, worldMatrix);
-		animated_nodes[static_cast<int>(currentModelType)] = audienceModel[static_cast<int>(currentModelType)]->nodes;
-		audienceTransforms[static_cast<int>(currentModelType)].push_back(worldTransform);
-		animation_times[static_cast<int>(currentModelType)].push_back(0.0f);
-		current_animation_indices[static_cast<int>(currentModelType)].push_back(0);
+		audienceTransforms[modelIndex].push_back(worldTransform);
+		animated_nodes[modelIndex].push_back(audienceModel[modelIndex]->nodes);
+		animation_times[modelIndex].push_back(0.0f);
+		current_animation_indices[modelIndex].push_back(0);
+		float delay = static_cast<float>(rand()) / RAND_MAX * 2.0f; // 0.0fから2.0fの範囲でランダムな遅延時間を生成
+		audienceAnimationDelays[modelIndex].push_back(delay);
+		float jumpDelay = static_cast<float>(rand()) / RAND_MAX * 2.0f; // 0.0fから2.0fの範囲でランダムな遅延時間を生成
+		audienceJumpDelays[modelIndex].push_back(jumpDelay);
 	}
 
 	//モデルのy軸の回転をボールの位置によって更新する
@@ -112,14 +118,14 @@ private:
 
 private:
 	std::unique_ptr<gltf_model> audienceModel[static_cast<int>(AudienceModelType::Count)];
-	std::vector<gltf_model::node> animated_nodes[static_cast<int>(AudienceModelType::Count)];
+	std::vector<std::vector<gltf_model::node>> animated_nodes[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT4X4> audienceTransforms[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT3> audiencePositions[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT3> audienceScales[static_cast<int>(AudienceModelType::Count)];
 	std::vector<DirectX::XMFLOAT3> audienceRotations[static_cast<int>(AudienceModelType::Count)];
 
 	std::vector<DirectX::XMFLOAT3> currentAudiencePositions[static_cast<int>(AudienceModelType::Count)];
-
+	
 	bool initialized = false;
 	// アニメーション関連
 	std::vector<float> animation_times[static_cast<int>(AudienceModelType::Count)];
@@ -134,6 +140,10 @@ private:
 	bool isInstansing = false; //インスタンス描画するかどうか
 
 	bool isShowAudience = true; //観客を表示するかどうかのフラグ
+
+	//アニメーションの更新フレーム
+	int updateFrame = 0;
+	int updateFrameInterval = 2; // 2フレームごとにアニメーションを更新
 
 	std::vector<float> audienceJumpDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとの遅延時間
 	std::vector<float> audienceAnimationDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとのアニメーション遅延時間

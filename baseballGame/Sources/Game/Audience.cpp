@@ -24,7 +24,6 @@ void Audience::Initialize()
 		if(audienceModel[i])
 		{
 			audienceModel[i]->build_static_batches(device);
-			animated_nodes[i] = audienceModel[i]->nodes; // 初期状態のノードをコピー
 		}
 	}
 
@@ -52,15 +51,15 @@ void Audience::Uninitialize()
 }
 
 
-void Audience::Update(float elapsedTime)
+void Audience::Update(float elapsedTime, FrustumCulling* frustumCulling)
 {
 	if (!initialized) return;
 	if (!isShowAudience) return;// 観客を表示しない場合は更新をスキップ
-	
+
 	// アニメーションの更新
 	UpdateTransform();
 
-	UpdateAnimation(elapsedTime);
+	UpdateAnimation(elapsedTime, frustumCulling);
 
 	//レイキャストで置いた観客はCTRL+Zで元に戻す
 	if(GetAsyncKeyState(VK_CONTROL) & 0x8000 && GetAsyncKeyState('Z') & 0x8000)
@@ -72,12 +71,18 @@ void Audience::Update(float elapsedTime)
 			audienceScales[currentModelTypeIndex].pop_back();
 			audienceRotations[currentModelTypeIndex].pop_back();
 			audienceTransforms[currentModelTypeIndex].pop_back();
+			animated_nodes[currentModelTypeIndex].pop_back();
+			animation_times[currentModelTypeIndex].pop_back();
+			current_animation_indices[currentModelTypeIndex].pop_back();
+			audienceAnimationDelays[currentModelTypeIndex].pop_back();
+			audienceJumpDelays[currentModelTypeIndex].pop_back();
 		}
 	}
 }
 
 void Audience::UpdateAudienceJump(float elapsedTime)
 {
+
 	jumpTimer += elapsedTime;
 	if (jumpTimer >= junpDuration)
 	{
@@ -216,26 +221,35 @@ bool Audience::UpdateRayCastToStand(const DirectX::XMFLOAT4X4& view, const Direc
 	return false;
 }
 
-void Audience::UpdateAnimation(float elapsedTime)
+void Audience::UpdateAnimation(float elapsedTime, FrustumCulling* frustumCulling)
 {
 	if (!initialized) return;
-
-	//アニメーションがない場合は処理を終了
-	if(animated_nodes[static_cast<int>(currentModelType)].empty() && 
-		audienceModel[static_cast<int>(currentModelType)]->animations.empty())
-	{
-		return;
-	}
+	if (!frustumCulling) return;
+	
 
 	// アニメーションの更新
 	for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
 	{
 		for (size_t j = 0; j < audiencePositions[i].size(); ++j)
 		{
+			bool isVisible = true;
 			
+			if (frustumCulling)
+			{
+				const auto& sphere = audienceModel[i]->GetBoundingSphere();
+				isVisible = frustumCulling->IsTransformedSphereVisible(sphere.center, sphere.radius, audienceTransforms[i][j]);
+
+			}
+
 			if (!audienceModel[i]->animations.empty())
 			{
 				animation_times[i][j] += elapsedTime; // 経過時間を加算
+
+				if (animated_nodes[i].empty())
+				{
+					continue; // animated_nodesが空の場合は処理を終了
+				}
+
 				if (current_animation_indices[i][j] >= audienceModel[i]->animations.size())
 				{
 					continue;// アニメーションのインデックスが範囲外の場合は処理を終了
@@ -246,7 +260,11 @@ void Audience::UpdateAnimation(float elapsedTime)
 
 				float animationTime = fmodf(animation_times[i][j] + animationDelayTime, duration);
 
-				audienceModel[i]->animate(current_animation_indices[i][j], animationTime, animated_nodes[i]);
+				if(isVisible)
+				{
+					audienceModel[i]->animate(current_animation_indices[i][j], animationTime, animated_nodes[i][j]);
+				}
+				
 
 				if (animation_times[i][j] >= duration)
 				{
@@ -274,18 +292,34 @@ void Audience::Render(FrustumCulling* frustumCulling)
 		std::vector<DirectX::XMFLOAT4X4> audienceTransform;
 		audienceTransform.reserve(audienceTransforms[i].size());
 
-
 		ID3D11DeviceContext* context = Graphics::Instance().GetDeviceContext();
-		for (auto& transform : audienceTransforms[i])
+		for (size_t j = 0; j < audiencePositions[i].size(); ++j)
 		{
+			const auto& transform = audienceTransforms[i][j];
+
+			bool isVisible = true;
 			if (audienceModel[i])
 			{
-				bool isVisible = true;
 
 				if (frustumCulling)
 				{
 					const auto& sphere = audienceModel[i]->GetBoundingSphere();
 					isVisible = frustumCulling->IsTransformedSphereVisible(sphere.center, sphere.radius, transform);
+					
+				}
+
+				if(!isVisible)
+				{
+					continue; // フラスタム外のオーディエンスは描画しない
+				}
+
+				if (isInstansing)
+				{
+					if (!audienceModel[i]->animations.empty())
+					{
+						audienceModel[i]->render_skinned_instanced(context, { transform }, animated_nodes[i][j]);
+						// 引数・・デバイスコンテキスト、描画する行列の配列、アニメーション後のノードの配列
+					}
 				}
 
 				if (isVisible)
@@ -293,6 +327,7 @@ void Audience::Render(FrustumCulling* frustumCulling)
 					// オーディエンスのモデルをレンダリングする処理をここに追加
 					audienceTransform.push_back(transform);
 				}
+
 			}
 		}
 
@@ -300,15 +335,10 @@ void Audience::Render(FrustumCulling* frustumCulling)
 		{
 			if(isInstansing)
 			{
-				if(!audienceModel[i]->animations.empty())
-				{
-					audienceModel[i]->render_skinned_instanced(context, audienceTransform, animated_nodes[i]);
-				}
-				else
+				if (audienceModel[i]->animations.empty())
 				{
 					audienceModel[i]->render_batched_instanced(context, audienceTransform);
 				}
-
 			}
 			else
 			{
@@ -364,6 +394,14 @@ void Audience::DrawGUI()
 		ImGui::Checkbox("Is Can Place", &isCanPlacing);
 		ImGui::DragFloat("Radius", &radius, 0.1f, 0.1f, 100.0f);
 		ImGui::Checkbox("Instancing", &isInstansing);
+
+		//観客の数を表示
+		int totalAudienceCount = 0;
+		for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
+		{
+			totalAudienceCount += static_cast<int>(audiencePositions[i].size());
+		}
+		ImGui::Text("Total Audience Count: %d", totalAudienceCount);
 	}
 }
 
@@ -408,7 +446,9 @@ void Audience::LoadFromJson(const json& j)
 		audienceScales[i].clear();
 		audienceRotations[i].clear();
 		audienceTransforms[i].clear();
-
+		animated_nodes[i].clear();
+		current_animation_indices[i].clear();
+		animation_times[i].clear();
 	}
 
 	for(int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
@@ -460,6 +500,8 @@ void Audience::LoadFromJson(const json& j)
 		{
 			current_animation_indices[i].push_back(0); // デフォルトのアニメーションインデックスを設定
 			animation_times[i].push_back(0.0f); // アニメーション時間を初期化
+			animated_nodes[i].push_back(audienceModel[i]->nodes); // ノード情報をコピー
+
 		}
 		
 		SetAudienceAnimationDelays();
