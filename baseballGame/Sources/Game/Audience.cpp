@@ -48,6 +48,7 @@ void Audience::Uninitialize()
 	}
 	
 	initialized = false;
+	intro = nullptr;
 }
 
 
@@ -226,12 +227,28 @@ void Audience::UpdateAnimation(float elapsedTime, FrustumCulling* frustumCulling
 	if (!initialized) return;
 	if (!frustumCulling) return;
 	
+	Camera& camera = Camera::Instance();
+
+	DirectX::XMFLOAT3 cameraPosition = camera.GetEye();
 
 	// アニメーションの更新
 	for (int i = 0; i < static_cast<int>(AudienceModelType::Count); ++i)
 	{
 		for (size_t j = 0; j < audiencePositions[i].size(); ++j)
 		{
+			//カメラと観客の距離を計算
+			DirectX::XMFLOAT3 audiencePos = audiencePositions[i][j];
+
+			DirectX::XMFLOAT3 diff =
+			{
+				cameraPosition.x - audiencePos.x,
+				cameraPosition.y - audiencePos.y,
+				cameraPosition.z - audiencePos.z
+			};
+
+			float distance = sqrtf(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
+
+
 			bool isVisible = true;
 			
 			if (frustumCulling)
@@ -260,7 +277,7 @@ void Audience::UpdateAnimation(float elapsedTime, FrustumCulling* frustumCulling
 
 				float animationTime = fmodf(animation_times[i][j] + animationDelayTime, duration);
 
-				if(isVisible)
+				if ((isVisible && (intro && !(intro->IsPlaying()))) || (isVisible && distance > 100.0f && (intro && intro->IsPlaying())))
 				{
 					audienceModel[i]->animate(current_animation_indices[i][j], animationTime, animated_nodes[i][j]);
 				}

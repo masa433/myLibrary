@@ -2,6 +2,7 @@
 #include "game_object.h"
 #include "../Model/gltf_model.h"
 #include "FrustumCulling.h"
+#include "GameIntroSequence.h"
 
 using json = nlohmann::json;
 
@@ -37,7 +38,8 @@ public:
 		float viewportWidth, float viewportHeight, DirectX::XMFLOAT3& outHitPos,
 		const DirectX::XMFLOAT2& mouseInViewport);
 
-	
+	void SetIntroSequence(const GameIntroSequence* sequence) { intro = sequence; }
+
 	//モデルの情報を格納
 	void AddAudience(const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT3& scale, const DirectX::XMFLOAT3& rotation)
 	{
@@ -147,6 +149,8 @@ private:
 
 	std::vector<float> audienceJumpDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとの遅延時間
 	std::vector<float> audienceAnimationDelays[static_cast<int>(AudienceModelType::Count)]; // 観客ごとのアニメーション遅延時間
+
+	const GameIntroSequence* intro = nullptr; // ゲームイントロシーケンスへのポインタ
 
 	//ファイル名を取得
 	std::string GetModelFileName(AudienceModelType modelType)
