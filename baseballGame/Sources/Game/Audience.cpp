@@ -279,8 +279,7 @@ void Audience::UpdateAnimation(float elapsedTime, FrustumCulling* frustumCulling
 				float animationTime = fmodf(animation_times[i][j] + animationDelayTime, duration);
 
 				if ((isVisible && (intro && !(intro->IsPlaying()))) || 
-					(isVisible && distance > 100.0f && (intro && intro->IsPlaying()) && !ReplayManager::Instance().IsPlaying()) ||
-					(isVisible && distance < 100.0f && ReplayManager::Instance().IsPlaying()))
+					(isVisible && distance > 100.0f && (intro && intro->IsPlaying())))
 				{
 					audienceModel[i]->animate(current_animation_indices[i][j], animationTime, animated_nodes[i][j]);
 				}

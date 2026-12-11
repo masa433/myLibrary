@@ -132,11 +132,8 @@ void scene_game::initialize()
         skyRenderer.auto_advance_time = false;
         skyRenderer.time_speed = 0.02f;
 
-		//初期時間を昼なら14時、夜なら21時に設定
-        static std::mt19937 rng(std::random_device{}());
-        std::uniform_int_distribution<int> dist(0, 1);
-
-		skyRenderer.time_of_day = (dist(rng) == 0) ? 14.0f : 21.0f;
+		int randomValue = rand() % 10 + 1; // 1から10までのランダムな整数を生成
+		skyRenderer.time_of_day = (randomValue <= 8) ? 21.0f : 14.0f;// 80%の確率で夜、20%の確率で昼に設定
         //skyRenderer.time_of_day = 21.0f;
     }
 
