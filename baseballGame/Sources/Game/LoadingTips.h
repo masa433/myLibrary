@@ -82,4 +82,7 @@ public:
 
 	AudioSource* loadingArrowSound = nullptr; // 矢印の音声
 	AudioSource* clickArrowSound = nullptr; // 矢印クリックの音声
+
+	float currentTipsTime = 0.0f; // 現在のチップ表示時間
+	float tipDisplayDuration = 4.0f; // チップの表示時間
 };

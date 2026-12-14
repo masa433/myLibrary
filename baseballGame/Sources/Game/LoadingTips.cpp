@@ -115,6 +115,12 @@ void LoadingTips::Update(float elapsedTime)
 	if (loadingArrowSound) loadingArrowSound->Update();
 	if (clickArrowSound) clickArrowSound->Update();
 
+	currentTipsTime += elapsedTime;
+	if(currentTipsTime >= tipDisplayDuration)
+	{
+		currentTipsTime = 0.0f;
+		ShowNextTip();
+	}
 
 	Input& input = Input::Instance();
 	ScreenScaler& screenScaler = Graphics::Instance().GetScreenScaler();
@@ -184,6 +190,7 @@ void LoadingTips::Update(float elapsedTime)
 		if(rightHovered && (input.GetMouse().GetButtonDown() & input.GetMouse().BTN_LEFT))
 		{
 			ShowNextTip();
+			currentTipsTime = 0.0f;//ページを更新したら、タイマーをリセットする
 			if(clickArrowSound)
 			{
 				clickArrowSound->PlayOneShot();
@@ -192,6 +199,7 @@ void LoadingTips::Update(float elapsedTime)
 		else if(leftHovered && (input.GetMouse().GetButtonDown() & input.GetMouse().BTN_LEFT))
 		{
 			ShowPreviousTip();
+			currentTipsTime = 0.0f;//ページを更新したら、タイマーをリセットする
 			if(clickArrowSound)
 			{
 				clickArrowSound->PlayOneShot();
