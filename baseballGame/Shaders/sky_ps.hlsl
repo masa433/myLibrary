@@ -1,9 +1,3 @@
-// sky_ps.hlsl
-// 太陽のディスク表現と大気散乱の近似を伴う、昼夜サイクル対応のスカイシェーダー
-
-// --- 定数バッファ ---
-
-// b1: シーン定数（カメラ位置、ビュー・プロジェクション行列など）
 cbuffer scene_constants : register(b1)
 {
     float4x4 view_projection;
@@ -12,7 +6,7 @@ cbuffer scene_constants : register(b1)
     float4   camera_up;
 };
 
-// b9: スカイ定数
+
 cbuffer sky_constants : register(b9)
 {
     float4   sun_direction;      // 太陽に向かうワールド空間の方向ベクトル（正規化済み）、wは未使用
@@ -35,24 +29,23 @@ struct PS_INPUT
     float2 texcoord  : TEXCOORD0;
 };
 
-// --- ユーティリティ: クリップ空間からワールド空間のレイ（視線）方向を復元 ---
+//レイの方向を再構築する関数
 float3 ReconstructRayDir(float2 uv)
 {
-    // uv [0, 1] を NDC（正規化デバイス座標） [-1, 1] に変換
+    // UV座標をNDC座標に変換
     float2 ndc = uv * 2.0f - 1.0f;
     ndc.y = -ndc.y;
 
-    // 実際には最もクリーンなアプローチ: camera_right, camera_up を使い、前方向を計算する
+    // カメラの右方向、上方向、前方向を取得
     float3 right   = normalize(camera_right.xyz);
     float3 up      = normalize(camera_up.xyz);
-    float3 forward = cross(right, up);  // 左手系: 右 x 上 = 後ろ方向、そのため反転させる
+    float3 forward = cross(right, up); // カメラの前方向を計算
     
      // 手動でVP行列を反転
     float4x4 VP = view_projection;
 
     
-    // プロジェクション行列（列優先レイアウト）から、半幅と半高を復元する
-    // VP[0][0] = (1/tan(fovX/2)) * (H/W), VP[1][1] = 1/tan(fovY/2)
+    // プロジェクション行列から、半幅と半高を復元する
     float3 col0 = float3(VP[0][0], VP[0][1], VP[0][2]); // X軸のスケール
     float3 col1 = float3(VP[1][0], VP[1][1], VP[1][2]); // Y軸のスケール
     
@@ -66,11 +59,11 @@ float3 ReconstructRayDir(float2 uv)
     return normalize(ray);
 }
 
-// --- 空のグラデーション ---
+//空のグラデーションを計算する関数
 float3 SkyGradient(float3 ray_dir, float3 sun_dir)
 {
-    // 高さ要素: -1（地面）から +1（天頂）
-    float height = ray_dir.y; // [-1, 1]
+    
+    float height = ray_dir.y;
 
     // 地平線の下か上か
     float horizon_blend = smoothstep(-0.05f, 0.05f, height);
@@ -86,7 +79,7 @@ float3 SkyGradient(float3 ray_dir, float3 sun_dir)
     return sky;
 }
 
-// --- 地平線付近の大気の靄（ひずみ・ヘイズ） ---
+//地平線のもやを計算する関数
 float3 HorizonHaze(float3 ray_dir, float3 sun_dir)
 {
     float horizon_factor = 1.0f - abs(ray_dir.y);
@@ -104,7 +97,7 @@ float3 HorizonHaze(float3 ray_dir, float3 sun_dir)
     return haze_color * horizon_factor * 0.1f;
 }
 
-// --- 太陽のディスクとコロナ（光輪） ---
+//太陽の輪郭とブルームを計算する関数
 float3 SunDisk(float3 ray_dir, float3 sun_dir)
 {
     float cos_angle = dot(ray_dir, sun_dir);
@@ -132,7 +125,7 @@ float3 SunDisk(float3 ray_dir, float3 sun_dir)
     return sun_contrib * above_horizon;
 }
 
-// --- 月 ---
+// 月の描画関数
 float3 Moon(float3 ray_dir, float3 sun_dir, float night_factor)
 {
     if (night_factor < 0.01f) return float3(0, 0, 0);
@@ -155,7 +148,7 @@ float3 Moon(float3 ray_dir, float3 sun_dir, float night_factor)
     return moon_color * night_factor;
 }
 
-
+//雲のハッシュ関数
 float CloudHash(float2 p)
 {
     float3 p3 = frac(float3(p.xyx) * 0.1031f); // 乱数生成のためのハッシュ関数
@@ -163,6 +156,7 @@ float CloudHash(float2 p)
     return frac((p3.x + p3.y) * p3.z);
 }
 
+// 雲のノイズ関数
 float CloudNoise(float2 p)
 {
     float2 i = floor(p);
@@ -180,6 +174,7 @@ float CloudNoise(float2 p)
     return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
 }
 
+// 雲のフラクタルブラウン運動（FBM）関数
 float CloudFbm(float2 p)
 {
     float value = 0.0f, amplitude = 0.5f; // フラクタルブラウン運動（FBM）による雲の生成
@@ -194,7 +189,7 @@ float CloudFbm(float2 p)
     return value;
 }
 
-// --- 雲の描画 ---
+//雲の描画関数
 float3 Clouds(float3 ray_dir,float3 sun_dir,float3 base_sky)
 {
     float horizon_fade = smoothstep(0.02f, 0.20f, ray_dir.y); // 地平線付近で雲をフェードアウト
@@ -234,7 +229,6 @@ float3 Clouds(float3 ray_dir,float3 sun_dir,float3 base_sky)
 
 }
 
-// --- メイン関数 ---
 float4 main(PS_INPUT input) : SV_TARGET
 {
     float3 ray_dir = ReconstructRayDir(input.texcoord);
@@ -250,8 +244,10 @@ float4 main(PS_INPUT input) : SV_TARGET
     // 空のベースグラデーション
     float3 sky = SkyGradient(ray_dir, sun_dir);
     
+    // 地平線のもやを追加
     sky += HorizonHaze(ray_dir, sun_dir);
 
+    // 雲を追加
     sky += Clouds(ray_dir, sun_dir, sky);
     
     // 月
